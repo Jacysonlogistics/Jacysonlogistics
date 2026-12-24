@@ -1,0 +1,326 @@
+import { useState, type ReactNode } from 'react';
+import { Menu, X, Phone, MessageCircle, Mail, ArrowUpRight } from 'lucide-react';
+import {
+  COMPANY,
+  NAV_ITEMS,
+  TEL_LINK,
+  getWhatsAppUrl,
+  type PageId,
+} from '../data/jacyson';
+import { BrandLogo } from './BrandLogo';
+import { QuoteModal } from './QuoteModal';
+
+interface LayoutProps {
+  activePage: PageId;
+  onNavigate: (page: PageId) => void;
+  children: ReactNode;
+}
+
+const PAGE_WA_MESSAGES: Record<PageId, string> = {
+  home: 'Hello Jacyson Logistics & Auto Services, I would like to make an inquiry.',
+  logistics: 'Hello Jacyson Logistics, I need a quote for Logistics & Delivery services.',
+  'buy-cars': 'Hello Jacyson Auto Market, I am interested in buying a car from your inventory.',
+  'sell-car': 'Hello Jacyson Logistics & Auto Services, I would like to sell my car.',
+  'move-cars': 'Hello Jacyson Auto Carrier, I need to transport a car across Nigeria.',
+  'auto-services': 'Hello Jacyson Auto Services, I would like to book inspection, servicing, repairs, or vehicle papers.',
+  about: 'Hello Jacyson Logistics & Auto Services, I would like to learn more about your company.',
+  contact: 'Hello Jacyson Logistics & Auto Services, I am reaching out from your website.',
+};
+
+export function Layout({ activePage, onNavigate, children }: LayoutProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+
+  const handleNav = (page: PageId) => {
+    setMobileMenuOpen(false);
+    onNavigate(page);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#0B0B0D] text-[#0B0B0D]">
+      {/* Sticky Golden Header */}
+      <header className="sticky top-0 z-40 gold-metallic-bar border-b border-black/15 shadow-md">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 xl:gap-8 px-4 sm:px-6 lg:px-8">
+          {/* Zone 1: Uploaded Logo */}
+          <button
+            type="button"
+            onClick={() => handleNav('home')}
+            className="flex items-center shrink-0 focus-gold rounded-md cursor-pointer"
+            aria-label={`${COMPANY.name} home`}
+          >
+            <BrandLogo variant="header" />
+          </button>
+
+          {/* Zone 2: Single-line navigation across platforms */}
+          <nav
+            className="hidden xl:flex items-center gap-6 text-[13px] font-semibold text-[#0B0B0D]"
+            aria-label="Primary navigation"
+          >
+            {NAV_ITEMS.map((item) => {
+              const isActive = activePage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNav(item.id)}
+                  className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-opacity focus-gold ${
+                    isActive
+                      ? 'text-black'
+                      : 'text-black/75 hover:text-black'
+                  }`}
+                >
+                  {item.shortLabel}
+                  <span
+                    className={`absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[#0B0B0D] transition-transform duration-200 origin-left ${
+                      isActive ? 'scale-x-100' : 'scale-x-0'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Single Primary Action + Mobile Drawer Toggle */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setQuoteOpen(true)}
+              className="rounded-lg bg-[#0B0B0D] px-4 py-2 text-xs sm:text-[13px] font-semibold text-[#D4AF37] hover:bg-[#1E1E24] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-gold"
+            >
+              Get Quote
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="xl:hidden flex h-10 w-10 items-center justify-center rounded-lg bg-black/10 text-[#0B0B0D] hover:bg-black/20 transition-colors cursor-pointer shrink-0"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile / Tablet Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 xl:hidden">
+          <div
+            className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="absolute right-0 top-0 bottom-0 w-full max-w-xs bg-[#0B0B0D] text-white border-l border-[#D4AF37]/30 flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#2B261B]">
+              <BrandLogo variant="header" className="h-9 w-[122px]" />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-white/80 hover:text-[#D4AF37] hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const isActive = activePage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNav(item.id)}
+                    className={`w-full flex items-center justify-between rounded-lg px-4 py-3 text-left text-sm font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#D4AF37] text-[#0B0B0D] font-semibold'
+                        : 'text-white/85 hover:bg-white/5 hover:text-[#D4AF37]'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <ArrowUpRight className="h-4 w-4 opacity-70" />
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="p-5 border-t border-[#2B261B] space-y-2.5">
+              <a
+                href={TEL_LINK}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#D4AF37]/60 px-4 py-3 text-sm font-semibold text-[#D4AF37] hover:bg-[#D4AF37]/10 transition-colors"
+              >
+                <Phone className="h-4 w-4" />
+                Call {COMPANY.phoneDisplay}
+              </a>
+              <a
+                href={getWhatsAppUrl(PAGE_WA_MESSAGES[activePage])}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1F9D55] px-4 py-3 text-sm font-semibold text-white hover:bg-[#198246] transition-colors"
+              >
+                <MessageCircle className="h-4 w-4" />
+                WhatsApp Chat
+              </a>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="flex-1">{children}</main>
+
+      {/* Luxury Black & Gold Footer */}
+      <footer className="bg-[#0B0B0D] text-white border-t border-[#D4AF37]/25">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-14 lg:py-16">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
+            {/* Brand Column */}
+            <div className="lg:col-span-4 space-y-5">
+              <BrandLogo variant="footer" />
+              <p className="text-sm text-white/75 leading-relaxed max-w-sm">
+                {COMPANY.name} — {COMPANY.tagline}. Reliable nationwide freight,
+                vetted car sales, insured vehicle carrier transport, and complete
+                auto services across Nigeria.
+              </p>
+              <div className="pt-1 text-sm space-y-1">
+                <p className="text-[#D4AF37] font-semibold">
+                  Owner: {COMPANY.owner}
+                </p>
+                <p className="text-white/60 text-xs">{COMPANY.headquarters}</p>
+              </div>
+            </div>
+
+            {/* Platforms Column */}
+            <div className="lg:col-span-3 space-y-4">
+              <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-[#D4AF37]">
+                Platforms
+              </h3>
+              <ul className="space-y-2.5 text-sm text-white/80">
+                {NAV_ITEMS.filter((i) =>
+                  ['logistics', 'buy-cars', 'sell-car', 'move-cars', 'auto-services'].includes(i.id)
+                ).map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleNav(item.id)}
+                      className="hover:text-[#D4AF37] transition-colors cursor-pointer"
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Company Column */}
+            <div className="lg:col-span-2 space-y-4">
+              <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-[#D4AF37]">
+                Company
+              </h3>
+              <ul className="space-y-2.5 text-sm text-white/80">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('home')}
+                    className="hover:text-[#D4AF37] transition-colors cursor-pointer"
+                  >
+                    Home
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('about')}
+                    className="hover:text-[#D4AF37] transition-colors cursor-pointer"
+                  >
+                    About Us
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('contact')}
+                    className="hover:text-[#D4AF37] transition-colors cursor-pointer"
+                  >
+                    Contact
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setQuoteOpen(true)}
+                    className="hover:text-[#D4AF37] transition-colors cursor-pointer"
+                  >
+                    Request a Quote
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Direct Contact Column */}
+            <div className="lg:col-span-3 space-y-4">
+              <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-[#D4AF37]">
+                Direct Contact
+              </h3>
+              <div className="space-y-3 text-sm">
+                <a
+                  href={TEL_LINK}
+                  className="flex items-center gap-2.5 text-white/85 hover:text-[#D4AF37] transition-colors"
+                >
+                  <Phone className="h-4 w-4 text-[#D4AF37] shrink-0" />
+                  <span className="font-mono tabular-nums">{COMPANY.phoneDisplay}</span>
+                </a>
+                <a
+                  href={getWhatsAppUrl('Hello Jacyson Logistics & Auto Services, I am contacting you from your website footer.')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2.5 text-white/85 hover:text-[#D4AF37] transition-colors"
+                >
+                  <MessageCircle className="h-4 w-4 text-[#D4AF37] shrink-0" />
+                  <span>WhatsApp {COMPANY.phoneDisplay}</span>
+                </a>
+                <a
+                  href={`mailto:${COMPANY.email}`}
+                  className="flex items-center gap-2.5 text-white/85 hover:text-[#D4AF37] transition-colors break-all"
+                >
+                  <Mail className="h-4 w-4 text-[#D4AF37] shrink-0" />
+                  <span>{COMPANY.email}</span>
+                </a>
+              </div>
+              <div className="pt-2">
+                <a
+                  href={TEL_LINK}
+                  className="gold-button inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-xs font-semibold whitespace-nowrap"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  Call Now
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/55">
+            <p>
+              © {new Date().getFullYear()} {COMPANY.name}. All rights reserved.
+            </p>
+            <p>
+              Managed by {COMPANY.owner} · {COMPANY.phoneDisplay}
+            </p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Floating WhatsApp Action Button */}
+      <a
+        href={getWhatsAppUrl(PAGE_WA_MESSAGES[activePage])}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Chat on WhatsApp ${COMPANY.phoneDisplay}`}
+        className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2.5 rounded-full bg-[#1F9D55] px-4 py-3 text-sm font-semibold text-white shadow-xl ring-2 ring-white/80 hover:bg-[#198246] hover:-translate-y-0.5 transition-all"
+      >
+        <MessageCircle className="h-5 w-5 shrink-0" />
+        <span className="hidden sm:inline whitespace-nowrap">WhatsApp</span>
+      </a>
+
+      <QuoteModal open={quoteOpen} onClose={() => setQuoteOpen(false)} />
+    </div>
+  );
+}

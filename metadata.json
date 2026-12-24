@@ -1,0 +1,6 @@
+{
+  "name": "Jacyson Logistics & Auto Services",
+  "description": "Nationwide Nigerian logistics, car sales, car buying, insured door-to-door car transport, and professional auto services by Jacyson Logistics & Auto Services.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
