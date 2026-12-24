@@ -7,6 +7,9 @@ export type PageId =
   | 'auto-services'
   | 'about'
   | 'contact'
+  | 'login'
+  | 'register'
+  | 'profile'
   | 'admin';
 
 export const COMPANY = {

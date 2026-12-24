@@ -1,5 +1,14 @@
 import { useState, type ReactNode } from 'react';
-import { Menu, X, Phone, MessageCircle, Mail, ArrowUpRight } from 'lucide-react';
+import {
+  Menu,
+  X,
+  Phone,
+  MessageCircle,
+  Mail,
+  ArrowUpRight,
+  User,
+  LogOut,
+} from 'lucide-react';
 import {
   COMPANY,
   NAV_ITEMS,
@@ -7,6 +16,7 @@ import {
   getWhatsAppUrl,
   type PageId,
 } from '../data/jacyson';
+import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from './BrandLogo';
 import { QuoteModal } from './QuoteModal';
 
@@ -25,16 +35,26 @@ const PAGE_WA_MESSAGES: Record<PageId, string> = {
   'auto-services': 'Hello Jacyson Auto Services, I would like to book inspection, servicing, repairs, or vehicle papers.',
   about: 'Hello Jacyson Logistics & Auto Services, I would like to learn more about your company.',
   contact: 'Hello Jacyson Logistics & Auto Services, I am reaching out from your website.',
+  login: 'Hello Jacyson Logistics & Auto Services, I need help signing in to my account.',
+  register: 'Hello Jacyson Logistics & Auto Services, I need help creating an account.',
+  profile: 'Hello Jacyson Logistics & Auto Services, I have a question about my account.',
   admin: 'Hello Jacyson Logistics & Auto Services, I need assistance with fleet management.',
 };
 
 export function Layout({ activePage, onNavigate, children }: LayoutProps) {
+  const { session, firstName, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
 
   const handleNav = (page: PageId) => {
     setMobileMenuOpen(false);
     onNavigate(page);
+  };
+
+  const handleSignOut = async () => {
+    setMobileMenuOpen(false);
+    await signOut();
+    onNavigate('home');
   };
 
   return (
@@ -81,12 +101,49 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
             })}
           </nav>
 
-          {/* Zone 3: Single Primary Action + Mobile Drawer Toggle */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Zone 3: Auth Control + Get Quote + Mobile Drawer Toggle */}
+          <div className="flex items-center gap-2 shrink-0">
+            {session ? (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <a
+                  href="/profile"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNav('profile');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-black/25 bg-black/10 px-3 py-2 text-xs sm:text-[13px] font-semibold text-[#0B0B0D] hover:bg-black/20 transition-colors whitespace-nowrap shrink-0 max-w-[125px] focus-gold"
+                >
+                  <User className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{firstName}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  aria-label="Logout"
+                  title="Logout"
+                  className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-black/25 bg-white/50 px-2.5 py-2 text-xs font-semibold text-[#0B0B0D] hover:bg-white/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-gold"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">Logout</span>
+                </button>
+              </div>
+            ) : (
+              <a
+                href="/login"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleNav('login');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-black/30 bg-white/55 px-3 py-2 text-xs sm:text-[13px] font-semibold text-[#0B0B0D] hover:bg-white/85 transition-colors whitespace-nowrap shrink-0 focus-gold"
+              >
+                Sign In
+              </a>
+            )}
+
             <button
               type="button"
               onClick={() => setQuoteOpen(true)}
-              className="rounded-lg bg-[#0B0B0D] px-4 py-2 text-xs sm:text-[13px] font-semibold text-[#D4AF37] hover:bg-[#1E1E24] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-gold"
+              className="hidden sm:inline-flex rounded-lg bg-[#0B0B0D] px-4 py-2 text-xs sm:text-[13px] font-semibold text-[#D4AF37] hover:bg-[#1E1E24] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-gold"
             >
               Get Quote
             </button>
@@ -145,9 +202,49 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
             </nav>
 
             <div className="p-5 border-t border-[#2B261B] space-y-2.5">
+              {session ? (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleNav('profile')}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D4AF37] px-3 py-2.5 text-sm font-semibold text-[#0B0B0D] hover:brightness-105 transition-all cursor-pointer truncate"
+                  >
+                    <User className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{firstName}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/25 px-3 py-2.5 text-sm font-semibold text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Logout
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleNav('login')}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#D4AF37] px-4 py-2.5 text-sm font-semibold text-[#0B0B0D] hover:brightness-105 transition-all cursor-pointer"
+                >
+                  Sign In
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setQuoteOpen(true);
+                }}
+                className="w-full inline-flex items-center justify-center rounded-lg border border-[#D4AF37]/50 px-4 py-2.5 text-sm font-semibold text-[#D4AF37] hover:bg-[#D4AF37]/10 transition-colors cursor-pointer"
+              >
+                Get Quote
+              </button>
+
               <a
                 href={TEL_LINK}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#D4AF37]/60 px-4 py-3 text-sm font-semibold text-[#D4AF37] hover:bg-[#D4AF37]/10 transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-white/20 px-4 py-2.5 text-sm font-semibold text-white/90 hover:border-[#D4AF37] hover:text-[#D4AF37] transition-colors"
               >
                 <Phone className="h-4 w-4" />
                 Call {COMPANY.phoneDisplay}
@@ -156,7 +253,7 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
                 href={getWhatsAppUrl(PAGE_WA_MESSAGES[activePage])}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1F9D55] px-4 py-3 text-sm font-semibold text-white hover:bg-[#198246] transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1F9D55] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#198246] transition-colors"
               >
                 <MessageCircle className="h-4 w-4" />
                 WhatsApp Chat
