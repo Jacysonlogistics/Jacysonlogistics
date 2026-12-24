@@ -305,6 +305,18 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
               Managed by {COMPANY.owner} · {COMPANY.phoneDisplay}
             </p>
           </div>
+
+          <p className="mt-4 text-center text-[11px] text-neutral-400">
+            This website was created by{' '}
+            <a
+              href="https://wa.me/2348060428021?text=Hello%20D.S%20Olusola%2C%20I%20saw%20the%20Jacyson%20Logistics%20website%20you%20created.%20I%20need%20a%20website%20too."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-green-500 hover:text-green-400 hover:underline transition-colors"
+            >
+              D.S Olusola +2348060428021
+            </a>
+          </p>
         </div>
       </footer>
 
