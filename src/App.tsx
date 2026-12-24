@@ -8,30 +8,45 @@ import { MoveCarsPage } from './pages/MoveCarsPage';
 import { AutoServicesPage } from './pages/AutoServicesPage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
+import { AdminPage } from './pages/AdminPage';
 import { NAV_ITEMS, type PageId } from './data/jacyson';
 
-const VALID_PAGES = new Set<string>(NAV_ITEMS.map((i) => i.id));
+const VALID_PAGES = new Set<string>([...NAV_ITEMS.map((i) => i.id), 'admin']);
 
-function readPageFromHash(): PageId {
-  const hash = window.location.hash.replace(/^#/, '');
+function readPageFromLocation(): PageId {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  if (path === '/admin') {
+    return 'admin';
+  }
+  const hash = window.location.hash.replace(/^#\/?/, '');
   return VALID_PAGES.has(hash) ? (hash as PageId) : 'home';
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState<PageId>(() => readPageFromHash());
+  const [activePage, setActivePage] = useState<PageId>(() => readPageFromLocation());
 
   useEffect(() => {
-    const onHashChange = () => {
-      setActivePage(readPageFromHash());
+    const syncRoute = () => {
+      setActivePage(readPageFromLocation());
       window.scrollTo({ top: 0, behavior: 'auto' });
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+    };
   }, []);
 
   const navigate = (page: PageId) => {
     setActivePage(page);
-    window.location.hash = page === 'home' ? '' : page;
+    if (page === 'admin') {
+      window.history.pushState(null, '', '/admin');
+    } else if (page === 'home') {
+      window.history.pushState(null, '', '/');
+    } else {
+      window.history.pushState(null, '', `/#${page}`);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -45,6 +60,7 @@ export default function App() {
       {activePage === 'auto-services' && <AutoServicesPage />}
       {activePage === 'about' && <AboutPage onNavigate={navigate} />}
       {activePage === 'contact' && <ContactPage />}
+      {activePage === 'admin' && <AdminPage onNavigate={navigate} />}
     </Layout>
   );
 }

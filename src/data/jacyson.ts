@@ -6,7 +6,8 @@ export type PageId =
   | 'move-cars'
   | 'auto-services'
   | 'about'
-  | 'contact';
+  | 'contact'
+  | 'admin';
 
 export const COMPANY = {
   name: 'Jacyson Logistics & Auto Services',

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Phone,
@@ -10,15 +11,22 @@ import {
   ShieldCheck,
   Clock,
   MapPin,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import {
   COMPANY,
   HERO_FEATURE_IMAGE,
-  CAR_INVENTORY,
   TEL_LINK,
   getWhatsAppUrl,
   type PageId,
 } from '../data/jacyson';
+import {
+  supabase,
+  formatPricePerDay,
+  getSafeErrorMessage,
+  type FleetCar,
+} from '../lib/supabase';
 import { BrandLogo } from '../components/BrandLogo';
 import { VehicleImage } from '../components/VehicleImage';
 
@@ -111,7 +119,43 @@ const WHY_CHOOSE = [
 ];
 
 export function HomePage({ onNavigate }: HomePageProps) {
-  const featuredCars = CAR_INVENTORY.slice(0, 3);
+  const [fleetCars, setFleetCars] = useState<FleetCar[]>([]);
+  const [fleetLoading, setFleetLoading] = useState(true);
+  const [fleetError, setFleetError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadAvailableFleet() {
+      setFleetLoading(true);
+      setFleetError(null);
+      try {
+        const { data, error } = await supabase
+          .from('cars')
+          .select('id, name, plate_number, driver_name, driver_phone, price_per_day, image_url, status, created_at')
+          .eq('status', 'Available')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        if (active) {
+          setFleetCars((data as FleetCar[]) ?? []);
+        }
+      } catch (err) {
+        if (active) {
+          setFleetError(getSafeErrorMessage(err));
+        }
+      } finally {
+        if (active) {
+          setFleetLoading(false);
+        }
+      }
+    }
+
+    loadAvailableFleet();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div>
@@ -324,56 +368,92 @@ export function HomePage({ onNavigate }: HomePageProps) {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {featuredCars.map((car) => (
-              <div
-                key={car.id}
-                className="flex flex-col rounded-2xl overflow-hidden border border-[#E5DFD2] bg-[#FAF9F6]"
-              >
-                <div className="aspect-[4/3] overflow-hidden bg-[#141418]">
-                  <VehicleImage
-                    src={car.image}
-                    alt={`${car.year} ${car.name}`}
-                    className="h-full w-full object-cover hover:scale-[1.03] transition-transform duration-300"
-                    fallbackTitle={car.name}
-                  />
-                </div>
-                <div className="flex-1 flex flex-col justify-between p-5">
-                  <div>
-                    <p className="text-xs text-[#6B6559] font-medium">
-                      {car.year} · {car.condition} · {car.location}
-                    </p>
-                    <h3 className="font-sans text-lg font-bold text-[#0B0B0D] mt-1">
-                      {car.name}
-                    </h3>
-                    <p className="font-mono text-lg font-semibold text-[#80610B] tabular-nums mt-1">
-                      {car.priceFormatted}
-                    </p>
-                  </div>
-                  <div className="mt-5 pt-4 border-t border-[#E5DFD2] flex items-center gap-2">
-                    <a
-                      href={getWhatsAppUrl(
-                        `Hello Jacyson Auto Market, I am interested in buying the ${car.year} ${car.name} listed at ${car.priceFormatted} (${car.location}). Please share inspection and purchase details.`
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B0B0D] px-4 py-2.5 text-xs font-semibold text-[#D4AF37] hover:bg-[#1E1E24] transition-colors whitespace-nowrap"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      Buy on WhatsApp
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('buy-cars')}
-                      className="rounded-lg border border-[#D5CFC2] px-3.5 py-2.5 text-xs font-semibold text-[#0B0B0D] hover:bg-white transition-colors cursor-pointer"
-                    >
-                      Details
-                    </button>
-                  </div>
-                </div>
+          {fleetLoading ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E5DFD2] bg-[#FAF9F6] py-16 text-[#5A5448]">
+              <Loader2 className="h-6 w-6 animate-spin text-[#80610B] mb-3" />
+              <p className="text-sm font-medium">Loading available fleet vehicles...</p>
+            </div>
+          ) : fleetError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-900"
+            >
+              <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">Unable to load available fleet vehicles</p>
+                <p className="text-red-800 mt-0.5">{fleetError}</p>
               </div>
-            ))}
-          </div>
+            </div>
+          ) : fleetCars.length === 0 ? (
+            <div className="rounded-2xl border border-[#E5DFD2] bg-[#FAF9F6] p-12 text-center">
+              <p className="text-lg font-bold text-[#0B0B0D]">
+                No available fleet vehicles right now
+              </p>
+              <p className="text-sm text-[#5A5448] mt-1.5 max-w-md mx-auto">
+                Check back shortly or message us on WhatsApp for upcoming arrivals and rentals.
+              </p>
+              <a
+                href={getWhatsAppUrl('Hello Jacyson Logistics & Auto Services, please share currently available cars.')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="gold-button mt-5 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-xs font-semibold"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                Ask on WhatsApp
+              </a>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {fleetCars.map((car) => (
+                <div
+                  key={String(car.id)}
+                  className="flex flex-col rounded-2xl overflow-hidden border border-[#E5DFD2] bg-[#FAF9F6]"
+                >
+                  <div className="aspect-[4/3] overflow-hidden bg-[#141418]">
+                    <VehicleImage
+                      src={car.image_url ?? ''}
+                      alt={car.name}
+                      className="h-full w-full object-cover hover:scale-[1.03] transition-transform duration-300"
+                      fallbackTitle={car.name}
+                    />
+                  </div>
+                  <div className="flex-1 flex flex-col justify-between p-5">
+                    <div>
+                      <p className="text-xs text-[#6B6559] font-medium">
+                        {car.status} · <span className="font-mono">{car.plate_number}</span>
+                      </p>
+                      <h3 className="font-sans text-lg font-bold text-[#0B0B0D] mt-1">
+                        {car.name}
+                      </h3>
+                      <p className="font-mono text-lg font-semibold text-[#80610B] tabular-nums mt-1">
+                        {formatPricePerDay(car.price_per_day)}
+                      </p>
+                    </div>
+                    <div className="mt-5 pt-4 border-t border-[#E5DFD2] flex items-center gap-2">
+                      <a
+                        href={getWhatsAppUrl(
+                          `Hello Jacyson Auto Market, I am interested in the ${car.name} (${car.plate_number}) listed at ${formatPricePerDay(car.price_per_day)}. Please share availability and booking details.`
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B0B0D] px-4 py-2.5 text-xs font-semibold text-[#D4AF37] hover:bg-[#1E1E24] transition-colors whitespace-nowrap"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Book on WhatsApp
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('buy-cars')}
+                        className="rounded-lg border border-[#D5CFC2] px-3.5 py-2.5 text-xs font-semibold text-[#0B0B0D] hover:bg-white transition-colors cursor-pointer"
+                      >
+                        Details
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

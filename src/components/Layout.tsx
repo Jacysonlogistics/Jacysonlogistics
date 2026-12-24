@@ -25,6 +25,7 @@ const PAGE_WA_MESSAGES: Record<PageId, string> = {
   'auto-services': 'Hello Jacyson Auto Services, I would like to book inspection, servicing, repairs, or vehicle papers.',
   about: 'Hello Jacyson Logistics & Auto Services, I would like to learn more about your company.',
   contact: 'Hello Jacyson Logistics & Auto Services, I am reaching out from your website.',
+  admin: 'Hello Jacyson Logistics & Auto Services, I need assistance with fleet management.',
 };
 
 export function Layout({ activePage, onNavigate, children }: LayoutProps) {
@@ -301,8 +302,21 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
             <p>
               © {new Date().getFullYear()} {COMPANY.name}. All rights reserved.
             </p>
-            <p>
-              Managed by {COMPANY.owner} · {COMPANY.phoneDisplay}
+            <p className="flex items-center gap-3">
+              <span>
+                Managed by {COMPANY.owner} · {COMPANY.phoneDisplay}
+              </span>
+              <span aria-hidden="true" className="text-white/25">·</span>
+              <a
+                href="/admin"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleNav('admin');
+                }}
+                className="text-white/60 hover:text-[#D4AF37] underline underline-offset-2 transition-colors"
+              >
+                Admin
+              </a>
             </p>
           </div>
 
