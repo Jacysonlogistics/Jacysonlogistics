@@ -302,21 +302,8 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
             <p>
               © {new Date().getFullYear()} {COMPANY.name}. All rights reserved.
             </p>
-            <p className="flex items-center gap-3">
-              <span>
-                Managed by {COMPANY.owner} · {COMPANY.phoneDisplay}
-              </span>
-              <span aria-hidden="true" className="text-white/25">·</span>
-              <a
-                href="/admin"
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleNav('admin');
-                }}
-                className="text-white/60 hover:text-[#D4AF37] underline underline-offset-2 transition-colors"
-              >
-                Admin
-              </a>
+            <p>
+              Managed by {COMPANY.owner} · {COMPANY.phoneDisplay}
             </p>
           </div>
 

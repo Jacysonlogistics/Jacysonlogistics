@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import {
   Plus,
   Pencil,
@@ -11,6 +12,8 @@ import {
   Phone,
   Loader2,
   ArrowLeft,
+  Lock,
+  LogOut,
 } from 'lucide-react';
 import {
   supabase,
@@ -69,9 +72,23 @@ function getStatusBadgeClass(status: string): string {
   }
 }
 
+const ADMIN_EMAIL = 'jacysonlogistics@gmail.com';
+
+function isAuthorizedAdmin(session: Session | null): boolean {
+  return session?.user?.email?.trim().toLowerCase() === ADMIN_EMAIL;
+}
+
 export function AdminPage({ onNavigate }: AdminPageProps) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginSubmitting, setLoginSubmitting] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+
   const [cars, setCars] = useState<FleetCar[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   const [form, setForm] = useState<CarFormState>(INITIAL_FORM);
@@ -85,6 +102,63 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
   const [deleteTarget, setDeleteTarget] = useState<FleetCar | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const resetForm = () => {
+    setForm(INITIAL_FORM);
+    setEditingId(null);
+    setFormError(null);
+  };
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function enforceAdminSession(nextSession: Session | null) {
+      if (!mounted) return;
+      if (!nextSession) {
+        setSession(null);
+        setCars([]);
+        setAuthLoading(false);
+        return;
+      }
+
+      if (!isAuthorizedAdmin(nextSession)) {
+        await supabase.auth.signOut();
+        if (!mounted) return;
+        setSession(null);
+        setCars([]);
+        setLoginError('Access denied. This account is not an admin.');
+        setAuthLoading(false);
+        return;
+      }
+
+      setSession(nextSession);
+      setLoginError(null);
+      setAuthLoading(false);
+    }
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        enforceAdminSession(data.session);
+      })
+      .catch(() => {
+        if (mounted) {
+          setSession(null);
+          setAuthLoading(false);
+        }
+      });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      void enforceAdminSession(nextSession);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const loadCars = useCallback(async () => {
     setLoading(true);
@@ -107,8 +181,67 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   }, []);
 
   useEffect(() => {
-    loadCars();
-  }, [loadCars]);
+    if (isAuthorizedAdmin(session)) {
+      loadCars();
+    }
+  }, [session, loadCars]);
+
+  const handleLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+
+    const email = loginEmail.trim();
+    const password = loginPassword;
+
+    if (!email || !password) {
+      setLoginError('Please enter both your email and password.');
+      return;
+    }
+
+    setLoginSubmitting(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) {
+        setLoginError(error.message);
+        return;
+      }
+
+      if (!isAuthorizedAdmin(data.session)) {
+        await supabase.auth.signOut();
+        setSession(null);
+        setCars([]);
+        setLoginError('Access denied. This account is not an admin.');
+        return;
+      }
+
+      setSession(data.session);
+      setLoginPassword('');
+      setLoginError(null);
+    } catch (err) {
+      setLoginError(getSafeErrorMessage(err));
+    } finally {
+      setLoginSubmitting(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await supabase.auth.signOut();
+    } finally {
+      setSession(null);
+      setCars([]);
+      setNotice(null);
+      setFetchError(null);
+      resetForm();
+      setDeleteTarget(null);
+      setLoggingOut(false);
+    }
+  };
 
   const stats = useMemo(() => {
     return cars.reduce(
@@ -141,12 +274,6 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     setTimeout(() => {
       setNotice((prev) => (prev === msg ? null : prev));
     }, 4500);
-  };
-
-  const resetForm = () => {
-    setForm(INITIAL_FORM);
-    setEditingId(null);
-    setFormError(null);
   };
 
   const handleEditClick = (car: FleetCar) => {
@@ -263,6 +390,92 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     }
   };
 
+  if (authLoading) {
+    return (
+      <div className="min-h-[75vh] bg-[#F7F5F0] flex flex-col items-center justify-center px-4 text-[#4A463E]">
+        <Loader2 className="h-7 w-7 animate-spin text-[#80610B] mb-3" />
+        <p className="text-sm font-medium">Checking admin session...</p>
+      </div>
+    );
+  }
+
+  if (!isAuthorizedAdmin(session)) {
+    return (
+      <div className="min-h-[80vh] bg-[#F7F5F0] flex items-center justify-center px-4 py-14">
+        <div className="w-full max-w-md rounded-2xl bg-white border border-[#E5DFD2] shadow-lg overflow-hidden">
+          <div className="bg-[#0B0B0D] px-7 py-6 border-b border-[#D4AF37]/30 text-white">
+            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#D4AF37]/15 text-[#D4AF37] mb-4">
+              <Lock className="h-5 w-5" />
+            </div>
+            <h1 className="text-2xl font-bold text-white">Admin Sign In</h1>
+            <p className="text-xs text-white/70 mt-1">
+              Authorized access only for Jacyson Logistics &amp; Auto Services.
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="p-7 space-y-5">
+            {loginError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800"
+              >
+                <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="admin-email"
+                className="block text-xs font-semibold text-[#3A362E] mb-1.5"
+              >
+                Email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="Enter admin email"
+                className="w-full rounded-lg border border-[#D5CFC2] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#0B0B0D] placeholder:text-[#8E887B] focus:border-[#C9A227] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/25"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-password"
+                className="block text-xs font-semibold text-[#3A362E] mb-1.5"
+              >
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Enter password"
+                className="w-full rounded-lg border border-[#D5CFC2] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#0B0B0D] placeholder:text-[#8E887B] focus:border-[#C9A227] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/25"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loginSubmitting}
+              className="gold-button w-full inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {loginSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {loginSubmitting ? 'Signing In...' : 'Sign In'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-[#F7F5F0] min-h-screen text-[#0B0B0D]">
       {/* Masthead */}
@@ -282,19 +495,34 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 Car Management Dashboard
               </h1>
               <p className="text-sm text-white/70">
-                Manage fleet vehicles, drivers, daily pricing, and availability in Supabase.
+                Signed in as <span className="text-white/95 font-medium">{session?.user?.email}</span>
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={loadCars}
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#D4AF37]/50 px-4 py-2.5 text-xs font-semibold text-[#D4AF37] hover:bg-[#D4AF37]/10 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap self-start sm:self-auto"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Refresh Fleet
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={loadCars}
+                disabled={loading}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#D4AF37]/50 px-4 py-2.5 text-xs font-semibold text-[#D4AF37] hover:bg-[#D4AF37]/10 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                Refresh Fleet
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/15 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              >
+                {loggingOut ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <LogOut className="h-3.5 w-3.5" />
+                )}
+                Logout
+              </button>
+            </div>
           </div>
 
           {/* Stats Strip */}
