@@ -78,11 +78,20 @@ export function CategoryPage({ slug, onNavigate, onOpenQuote }: CategoryPageProp
   const fullDesc = category.full_description?.trim() || category.short_description?.trim() || '';
   const waMsg = `Hello ${COMPANY.name}, I would like to request a quote / book ${category.name}.`;
 
+  const resolvedImage = resolveCategoryImage(category.image_url, category.slug);
+
   return (
     <div>
-      {/* Category Masthead */}
-      <section className="bg-[#0B0B0D] text-white border-b border-[#D4AF37]/30">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
+      {/* Category Masthead Banner */}
+      <section className="relative bg-[#0B0B0D] text-white border-b border-[#D4AF37]/30 overflow-hidden">
+        <VehicleImage
+          src={resolvedImage}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover object-center"
+          fallbackTitle={category.name}
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0D]/95 via-[#0B0B0D]/80 to-[#0B0B0D]/45" />
+        <div className="relative mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-14 lg:py-24">
           <div className="max-w-3xl space-y-5">
             <button
               type="button"
@@ -94,7 +103,7 @@ export function CategoryPage({ slug, onNavigate, onOpenQuote }: CategoryPageProp
             </button>
 
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#D4AF37]/15 text-[#D4AF37] shrink-0">
+              <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#D4AF37]/20 backdrop-blur-xs text-[#D4AF37] shrink-0">
                 <Icon className="h-5 w-5" strokeWidth={1.75} />
               </div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#D4AF37]">
@@ -108,7 +117,7 @@ export function CategoryPage({ slug, onNavigate, onOpenQuote }: CategoryPageProp
             </h1>
 
             {category.short_description && (
-              <p className="text-base sm:text-lg text-white/75 leading-relaxed max-w-2xl">
+              <p className="text-base sm:text-lg text-white/85 leading-relaxed max-w-2xl">
                 {category.short_description}
               </p>
             )}

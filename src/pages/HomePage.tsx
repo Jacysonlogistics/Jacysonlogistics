@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Phone,
@@ -8,6 +8,7 @@ import {
   MapPin,
   Loader2,
   AlertCircle,
+  ChevronDown,
 } from 'lucide-react';
 import {
   COMPANY,
@@ -23,7 +24,7 @@ import {
   type FleetCar,
 } from '../lib/supabase';
 import { useCategories } from '../context/CategoriesContext';
-import { getCategoryIcon } from '../lib/categoryIcons';
+import { getCategoryIcon, resolveCategoryImage } from '../lib/categoryIcons';
 import { BrandLogo } from '../components/BrandLogo';
 import { VehicleImage } from '../components/VehicleImage';
 
@@ -58,6 +59,27 @@ export function HomePage({ onNavigate, onNavigateCategory }: HomePageProps) {
   const [fleetCars, setFleetCars] = useState<FleetCar[]>([]);
   const [fleetLoading, setFleetLoading] = useState(true);
   const [fleetError, setFleetError] = useState<string | null>(null);
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const browseRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (browseRef.current && !browseRef.current.contains(e.target as Node)) {
+        setBrowseOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setBrowseOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -96,7 +118,7 @@ export function HomePage({ onNavigate, onNavigateCategory }: HomePageProps) {
   return (
     <div>
       {/* Hero Section */}
-      <section className="relative bg-[#0B0B0D] text-white overflow-hidden">
+      <section className="relative bg-[#0B0B0D] text-white">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
             {/* Left Copy Column */}
@@ -136,14 +158,69 @@ export function HomePage({ onNavigate, onNavigateCategory }: HomePageProps) {
                 </a>
               </div>
 
-              <div className="pt-4 border-t border-white/10 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-white/70">
-                <span>Nationwide Delivery</span>
-                <span aria-hidden="true" className="text-[#D4AF37]">·</span>
-                <span>Insured Car Carrier</span>
-                <span aria-hidden="true" className="text-[#D4AF37]">·</span>
-                <span>Verified Auto Deals</span>
-                <span aria-hidden="true" className="text-[#D4AF37]">·</span>
-                <span>Authentic Vehicle Papers</span>
+              {/* Full-width Browse Categories Dropdown Bar */}
+              <div ref={browseRef} className="relative pt-4 border-t border-white/10 z-30">
+                <button
+                  type="button"
+                  aria-expanded={browseOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setBrowseOpen((prev) => !prev)}
+                  className="w-full min-h-[52px] flex items-center justify-between gap-3 rounded-xl border border-[#D4AF37]/60 bg-[#141418] px-5 py-3.5 text-left text-sm sm:text-base font-semibold text-[#D4AF37] hover:bg-[#1B1A14] hover:border-[#D4AF37] transition-colors cursor-pointer focus-gold shadow-lg"
+                >
+                  <span>Browse Categories</span>
+                  <ChevronDown
+                    className={`h-5 w-5 shrink-0 text-[#D4AF37] transition-transform duration-200 ${
+                      browseOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {browseOpen && (
+                  <div
+                    role="menu"
+                    className="absolute left-0 right-0 top-full mt-2 rounded-xl border border-[#D4AF37]/45 bg-[#121216] shadow-2xl overflow-hidden max-h-[360px] overflow-y-auto z-40"
+                  >
+                    {categoriesLoading ? (
+                      <div className="flex items-center gap-2.5 px-5 py-4 text-sm text-white/70">
+                        <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
+                        <span>Loading categories...</span>
+                      </div>
+                    ) : activeCategories.length === 0 ? (
+                      <div className="px-5 py-4 text-sm text-white/70">
+                        No active categories available right now.
+                      </div>
+                    ) : (
+                      activeCategories.map((cat) => (
+                        <a
+                          key={cat.id}
+                          href={`/categories/${cat.slug}`}
+                          role="menuitem"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setBrowseOpen(false);
+                            onNavigateCategory(cat.slug);
+                          }}
+                          className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/5 last:border-b-0 text-white hover:bg-[#D4AF37]/15 hover:text-[#D4AF37] transition-colors cursor-pointer min-h-[56px]"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="h-10 w-14 rounded-lg overflow-hidden bg-[#1D1D22] border border-[#D4AF37]/25 shrink-0">
+                              <VehicleImage
+                                src={resolveCategoryImage(cat.image_url, cat.slug)}
+                                alt={cat.name}
+                                className="h-full w-full object-cover"
+                                fallbackTitle={cat.name}
+                              />
+                            </div>
+                            <span className="text-sm sm:text-[15px] font-semibold truncate">
+                              {cat.name}
+                            </span>
+                          </div>
+                          <ArrowRight className="h-4 w-4 text-[#D4AF37] shrink-0" />
+                        </a>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -246,42 +323,57 @@ export function HomePage({ onNavigate, onNavigateCategory }: HomePageProps) {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {activeCategories.map((category, idx) => {
+              {activeCategories.map((category) => {
                 const Icon = getCategoryIcon(category.icon);
                 return (
                   <div
                     key={category.id}
-                    className="group flex flex-col justify-between rounded-2xl bg-white p-7 border border-[#E5DFD2] hover:border-[#C9A227] transition-all duration-200 hover:-translate-y-0.5"
+                    className="group flex flex-col overflow-hidden rounded-2xl bg-white border border-[#E5DFD2] hover:border-[#C9A227] transition-all duration-200 hover:-translate-y-0.5"
                   >
-                    <div>
-                      <div className="flex items-center justify-between mb-6">
-                        <span className="font-mono text-sm font-medium text-[#80610B] tabular-nums">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0B0B0D] text-[#D4AF37]">
-                          <Icon className="h-5 w-5" strokeWidth={1.75} />
-                        </div>
-                      </div>
-                      <h3 className="text-2xl font-bold text-[#0B0B0D]">
-                        {category.name}
-                      </h3>
-                      <p className="text-sm text-[#4A463E] mt-3 leading-relaxed max-w-xl">
-                        {category.short_description}
-                      </p>
-                    </div>
+                    <a
+                      href={`/categories/${category.slug}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigateCategory(category.slug);
+                      }}
+                      className="block aspect-[16/10] w-full overflow-hidden bg-[#141418] cursor-pointer"
+                    >
+                      <VehicleImage
+                        src={resolveCategoryImage(category.image_url, category.slug)}
+                        alt={category.name}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        fallbackTitle={category.name}
+                      />
+                    </a>
 
-                    <div className="mt-7 pt-5 border-t border-[#ECE7DC]">
-                      <a
-                        href={`/categories/${category.slug}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onNavigateCategory(category.slug);
-                        }}
-                        className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B0B0D] group-hover:text-[#80610B] transition-colors cursor-pointer"
-                      >
-                        Explore {category.name}
-                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                      </a>
+                    <div className="flex-1 flex flex-col justify-between p-6">
+                      <div>
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0B0B0D] text-[#D4AF37] shrink-0">
+                            <Icon className="h-4 w-4" strokeWidth={1.8} />
+                          </div>
+                          <h3 className="text-xl sm:text-2xl font-bold text-[#0B0B0D] leading-snug">
+                            {category.name}
+                          </h3>
+                        </div>
+                        <p className="text-sm text-[#4A463E] leading-relaxed">
+                          {category.short_description}
+                        </p>
+                      </div>
+
+                      <div className="mt-6 pt-4 border-t border-[#ECE7DC]">
+                        <a
+                          href={`/categories/${category.slug}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigateCategory(category.slug);
+                          }}
+                          className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B0B0D] group-hover:text-[#80610B] transition-colors cursor-pointer"
+                        >
+                          Explore {category.name}
+                          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                        </a>
+                      </div>
                     </div>
                   </div>
                 );

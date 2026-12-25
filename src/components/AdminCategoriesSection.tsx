@@ -503,7 +503,7 @@ export function AdminCategoriesSection() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
             <div className="lg:col-span-5">
               <label className="block text-xs font-semibold text-[#3A362E] mb-1.5">
-                Category Image (Upload or URL)
+                Category Picture (Upload or URL)
               </label>
               <div className="flex items-center gap-2">
                 <label className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#C9A227] bg-[#FBF9F2] px-3.5 py-2.5 text-xs font-semibold text-[#80610B] hover:bg-[#F3EBD1] transition-colors cursor-pointer whitespace-nowrap shrink-0">
@@ -512,7 +512,7 @@ export function AdminCategoriesSection() {
                   ) : (
                     <Upload className="h-3.5 w-3.5" />
                   )}
-                  {uploadingImage ? 'Uploading...' : 'Upload Image'}
+                  {uploadingImage ? 'Uploading...' : 'Upload Picture'}
                   <input
                     type="file"
                     accept="image/*"
@@ -527,10 +527,13 @@ export function AdminCategoriesSection() {
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, image_url: e.target.value }))
                   }
-                  placeholder="https://... or upload image"
+                  placeholder="https://... or upload picture"
                   className="flex-1 min-w-0 rounded-lg border border-[#D5CFC2] bg-[#FAF9F6] px-3 py-2.5 text-xs text-[#0B0B0D] focus:border-[#C9A227] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/25"
                 />
               </div>
+              <p className="text-[11px] text-[#6B6559] mt-1">
+                Used on homepage cards, Browse Categories dropdown, and category banner. Default logistics photo shown if blank.
+              </p>
             </div>
 
             <div className="lg:col-span-2">
@@ -565,16 +568,26 @@ export function AdminCategoriesSection() {
             </div>
 
             <div className="lg:col-span-3 flex items-center gap-2">
-              {form.image_url.trim() && isValidImageUrl(form.image_url.trim()) && (
-                <div className="h-[42px] w-14 rounded-lg overflow-hidden border border-[#E5DFD2] bg-[#141418] shrink-0">
-                  <VehicleImage
-                    src={form.image_url.trim()}
-                    alt="Category preview"
-                    className="h-full w-full object-cover"
-                    fallbackTitle={form.name || 'Preview'}
-                  />
-                </div>
-              )}
+              <div
+                className="h-[42px] w-14 rounded-lg overflow-hidden border border-[#E5DFD2] bg-[#141418] shrink-0"
+                title={
+                  form.image_url.trim()
+                    ? 'Selected category picture'
+                    : 'Default logistics picture'
+                }
+              >
+                <VehicleImage
+                  src={resolveCategoryImage(
+                    form.image_url.trim() && isValidImageUrl(form.image_url.trim())
+                      ? form.image_url.trim()
+                      : null,
+                    form.slug
+                  )}
+                  alt="Category preview"
+                  className="h-full w-full object-cover"
+                  fallbackTitle={form.name || 'Preview'}
+                />
+              </div>
               <button
                 type="submit"
                 disabled={submitting || uploadingImage}

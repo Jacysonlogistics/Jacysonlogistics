@@ -15,23 +15,28 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { type PageId } from '../data/jacyson';
-import imgLogistics from '../assets/images/car_land_cruiser_prado_1798127624199.jpg';
-import imgContainer from '../assets/images/car_mercedes_gle450_1798127627570.jpg';
+import imgLogistics from '../assets/images/cat_logistics_delivery_1798211318764.jpg';
+import imgContainer from '../assets/images/cat_container_logistics_1798211317104.jpg';
 import imgBuyCars from '../assets/images/car_range_rover_velar_1798127627895.jpg';
 import imgSellCar from '../assets/images/car_lexus_rx350_1798127625809.jpg';
-import imgMoveCars from '../assets/images/car_toyota_camry_xse_1798127627868.jpg';
-import imgAutoServices from '../assets/images/car_honda_accord_touring_1798127626279.jpg';
+import imgMoveCars from '../assets/images/cat_move_cars_1798211320038.jpg';
+import imgAutoServices from '../assets/images/cat_auto_services_1798211317483.jpg';
+
+export const DEFAULT_CATEGORY_IMAGE = imgLogistics;
 
 const BUNDLED_CATEGORY_IMAGES: Record<string, string> = {
   'logistics-and-delivery': imgLogistics,
+  logistics: imgLogistics,
   '/src/assets/images/car_land_cruiser_prado_1798127624199.jpg': imgLogistics,
   'container-logistics': imgContainer,
   '/src/assets/images/car_mercedes_gle450_1798127627570.jpg': imgContainer,
   'buy-cars': imgBuyCars,
   '/src/assets/images/car_range_rover_velar_1798127627895.jpg': imgBuyCars,
   'sell-your-car': imgSellCar,
+  'sell-car': imgSellCar,
   '/src/assets/images/car_lexus_rx350_1798127625809.jpg': imgSellCar,
   'move-cars': imgMoveCars,
+  'move-transport-cars': imgMoveCars,
   '/src/assets/images/car_toyota_camry_xse_1798127627868.jpg': imgMoveCars,
   'auto-services': imgAutoServices,
   '/src/assets/images/car_honda_accord_touring_1798127626279.jpg': imgAutoServices,
@@ -45,10 +50,13 @@ export function resolveCategoryImage(imageUrl?: string | null, slug?: string): s
     }
     return trimmed;
   }
-  if (slug && BUNDLED_CATEGORY_IMAGES[slug]) {
-    return BUNDLED_CATEGORY_IMAGES[slug];
+  if (slug) {
+    const normalized = slug.trim().toLowerCase();
+    if (BUNDLED_CATEGORY_IMAGES[normalized]) {
+      return BUNDLED_CATEGORY_IMAGES[normalized];
+    }
   }
-  return '';
+  return DEFAULT_CATEGORY_IMAGE;
 }
 
 export interface CategoryRecord {
