@@ -27,6 +27,7 @@ import {
   type CategoryPayload,
   type CategoryRecord,
 } from '../lib/categoryIcons';
+import { compressAndUploadImage, formatFileSize } from '../lib/imageUpload';
 import { VehicleImage } from './VehicleImage';
 
 interface CategoryFormState {
@@ -58,6 +59,8 @@ export function AdminCategoriesSection() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStageText, setUploadStageText] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -80,6 +83,8 @@ export function AdminCategoriesSection() {
     setSlugManuallyEdited(false);
     setEditingId(null);
     setFormError(null);
+    setUploadProgress(0);
+    setUploadStageText('');
   };
 
   const handleNameChange = (value: string) => {
@@ -113,38 +118,33 @@ export function AdminCategoriesSection() {
     e.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setFormError('Please select a valid image file (JPG, PNG, or WebP).');
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setFormError('Image must be 5 MB or smaller.');
-      return;
-    }
-
     setFormError(null);
+    setNotice(null);
     setUploadingImage(true);
+    setUploadProgress(10);
+    setUploadStageText('Compressing...');
     try {
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
       const safeBase = slugifyCategoryName(form.name || 'category') || 'category';
-      const filePath = `${safeBase}-${Date.now()}.${ext}`;
+      const result = await compressAndUploadImage(file, 'category-images', safeBase, {
+        onStage: (stage, pct) => {
+          setUploadProgress(pct);
+          setUploadStageText(stage === 'compressing' ? 'Compressing...' : 'Uploading...');
+        },
+      });
 
-      const { error: uploadError } = await supabase.storage
-        .from('category-images')
-        .upload(filePath, file, { upsert: true });
-
-      if (uploadError) {
-        throw uploadError;
-      }
-
-      const { data: urlData } = supabase.storage
-        .from('category-images')
-        .getPublicUrl(filePath);
-
-      setForm((prev) => ({ ...prev, image_url: urlData.publicUrl }));
-      showNotice('Image uploaded successfully. Click Save Category to apply.');
+      setForm((prev) => ({ ...prev, image_url: result.publicUrl }));
+      setUploadProgress(100);
+      setUploadStageText(
+        `Uploaded (${formatFileSize(result.originalBytes)} → ${formatFileSize(result.compressedBytes)})`
+      );
+      showNotice(
+        `Picture compressed (${formatFileSize(result.originalBytes)} → ${formatFileSize(
+          result.compressedBytes
+        )}) and uploaded. Click ${editingId ? 'Update' : 'Save Category'} to apply.`
+      );
     } catch (err) {
+      setUploadProgress(0);
+      setUploadStageText('');
       setFormError(
         `Image upload failed: ${getSafeErrorMessage(err)}. You can also paste a direct Image URL below.`
       );
@@ -532,8 +532,26 @@ export function AdminCategoriesSection() {
                 />
               </div>
               <p className="text-[11px] text-[#6B6559] mt-1">
-                Used on homepage cards, Browse Categories dropdown, and category banner. Default logistics photo shown if blank.
+                Originals up to 25 MB are auto-compressed. Used on homepage cards, Browse Categories dropdown, and category banner.
               </p>
+              {(uploadingImage || uploadStageText) && (
+                <div className="mt-2 space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <span className={uploadingImage ? 'text-[#80610B]' : 'text-[#156C39]'}>
+                      {uploadStageText}
+                    </span>
+                    <span className="font-mono tabular-nums text-[#80610B]">{uploadProgress}%</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[#EFECE4] overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-200 ${
+                        uploadingImage ? 'bg-[#D4AF37]' : 'bg-[#1F9D55]'
+                      }`}
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="lg:col-span-2">

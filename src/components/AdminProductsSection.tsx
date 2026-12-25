@@ -31,7 +31,24 @@ import {
   type ProductPayload,
   type ProductRecord,
 } from '../lib/products';
+import {
+  compressAndUploadImage,
+  formatFileSize,
+  isImageFile,
+  type UploadStage,
+} from '../lib/imageUpload';
 import { VehicleImage } from './VehicleImage';
+
+interface UploadQueueItem {
+  id: string;
+  name: string;
+  previewUrl: string;
+  stage: UploadStage;
+  progress: number;
+  originalBytes: number;
+  compressedBytes?: number;
+  error?: string;
+}
 
 interface ProductFormState {
   name: string;
@@ -78,6 +95,7 @@ export function AdminProductsSection() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -117,10 +135,18 @@ export function AdminProductsSection() {
     setFormError(null);
   };
 
+  const clearUploadQueue = () => {
+    setUploadQueue((prev) => {
+      prev.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      return [];
+    });
+  };
+
   const resetForm = () => {
     setForm(INITIAL_FORM);
     setEditingId(null);
     setImageUrlInput('');
+    clearUploadQueue();
     setFormError(null);
   };
 
@@ -151,6 +177,7 @@ export function AdminProductsSection() {
       is_featured: product.is_featured,
     });
     setImageUrlInput('');
+    clearUploadQueue();
     setFormError(null);
     setNotice(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -167,52 +194,113 @@ export function AdminProductsSection() {
       return;
     }
 
-    const selected = files.slice(0, remainingSlots);
-    const oversized = selected.find((f) => f.size > 5 * 1024 * 1024);
-    if (oversized) {
-      setFormError(`"${oversized.name}" exceeds the 5 MB limit.`);
+    const validImageFiles: File[] = [];
+    const skippedNonImages: string[] = [];
+    for (const file of files) {
+      if (isImageFile(file)) {
+        validImageFiles.push(file);
+      } else {
+        skippedNonImages.push(file.name);
+      }
+    }
+
+    if (validImageFiles.length === 0) {
+      setFormError('Please select valid image files (JPG, PNG, or WebP).');
       return;
     }
 
-    setFormError(null);
-    setUploadingImages(true);
-    try {
-      const uploadedUrls: string[] = [];
-      const baseSlug = slugifyProductName(form.name || 'product') || 'product';
+    const selected = validImageFiles.slice(0, remainingSlots);
+    const extraCount = validImageFiles.length - selected.length;
 
+    const initialQueue: UploadQueueItem[] = selected.map((file, idx) => ({
+      id: `${Date.now()}-${idx}-${file.name}`,
+      name: file.name,
+      previewUrl: URL.createObjectURL(file),
+      stage: 'compressing',
+      progress: 10,
+      originalBytes: file.size,
+    }));
+
+    setFormError(null);
+    setNotice(null);
+    clearUploadQueue();
+    setUploadQueue(initialQueue);
+    setUploadingImages(true);
+
+    let successCount = 0;
+    const failures: string[] = [];
+    const baseSlug = slugifyProductName(form.name || 'product') || 'product';
+
+    try {
       for (let i = 0; i < selected.length; i += 1) {
         const file = selected[i];
-        const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-        const filePath = `${baseSlug}-${Date.now()}-${i}.${ext}`;
+        const queueItem = initialQueue[i];
 
-        const { error: uploadError } = await supabase.storage
-          .from('product-images')
-          .upload(filePath, file, { upsert: true });
+        try {
+          const result = await compressAndUploadImage(file, 'product-images', baseSlug, {
+            onStage: (stage, progressPct) => {
+              setUploadQueue((prev) =>
+                prev.map((entry) =>
+                  entry.id === queueItem.id
+                    ? { ...entry, stage, progress: progressPct }
+                    : entry
+                )
+              );
+            },
+          });
 
-        if (uploadError) {
-          throw uploadError;
+          successCount += 1;
+          setUploadQueue((prev) =>
+            prev.map((entry) =>
+              entry.id === queueItem.id
+                ? {
+                    ...entry,
+                    stage: 'done',
+                    progress: 100,
+                    compressedBytes: result.compressedBytes,
+                  }
+                : entry
+            )
+          );
+
+          setForm((prev) => ({
+            ...prev,
+            images: [...prev.images, result.publicUrl].slice(0, MAX_PRODUCT_IMAGES),
+          }));
+        } catch (err) {
+          const message = getSafeErrorMessage(err);
+          failures.push(`${file.name}: ${message}`);
+          setUploadQueue((prev) =>
+            prev.map((entry) =>
+              entry.id === queueItem.id
+                ? { ...entry, stage: 'error', progress: 0, error: message }
+                : entry
+            )
+          );
         }
-
-        const { data: urlData } = supabase.storage
-          .from('product-images')
-          .getPublicUrl(filePath);
-
-        uploadedUrls.push(urlData.publicUrl);
       }
 
-      setForm((prev) => ({
-        ...prev,
-        images: [...prev.images, ...uploadedUrls].slice(0, MAX_PRODUCT_IMAGES),
-      }));
-
-      const extraSkipped = files.length > remainingSlots
-        ? ` (Only first ${remainingSlots} added — max ${MAX_PRODUCT_IMAGES} per product.)`
-        : '';
-      showNotice(`Uploaded ${uploadedUrls.length} picture(s). Click Save Product to apply.${extraSkipped}`);
-    } catch (err) {
-      setFormError(
-        `Picture upload failed: ${getSafeErrorMessage(err)}. Make sure you ran the SQL Setup to create the "product-images" bucket.`
-      );
+      const notes: string[] = [];
+      if (successCount > 0) {
+        notes.push(
+          `Compressed & uploaded ${successCount} of ${selected.length} picture${
+            selected.length === 1 ? '' : 's'
+          }.`
+        );
+      }
+      if (extraCount > 0) {
+        notes.push(`Only ${remainingSlots} fit (max ${MAX_PRODUCT_IMAGES} per product).`);
+      }
+      if (skippedNonImages.length > 0) {
+        notes.push(`Skipped non-image file(s): ${skippedNonImages.join(', ')}.`);
+      }
+      if (successCount > 0) {
+        notes.push(`Tap "${editingId ? 'Update Product' : 'Save Product'}" to save changes.`);
+        setNotice(notes.join(' '));
+      }
+      if (failures.length > 0) {
+        setFormError(failures.join(' | '));
+      }
     } finally {
       setUploadingImages(false);
     }
@@ -664,24 +752,34 @@ export function AdminProductsSection() {
             />
           </div>
 
-          {/* Multi-Image Uploader (up to 8 pictures) */}
-          <div className="space-y-3 rounded-xl border border-[#E5DFD2] bg-[#FAF9F6] p-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          {/* Multi-Image Uploader (up to 8 pictures, auto-compressed) */}
+          <div className="space-y-4 rounded-xl border border-[#E5DFD2] bg-[#FAF9F6] p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-[#0B0B0D]">
                   Product Pictures ({form.images.length} / {MAX_PRODUCT_IMAGES})
                 </p>
                 <p className="text-[11px] text-[#6B6559] mt-0.5">
-                  Upload up to {MAX_PRODUCT_IMAGES} photos. The first picture is displayed as the Main picture.
+                  Select multiple photos at once (originals up to 25 MB are automatically resized &amp; compressed). First picture is the Main picture.
                 </p>
               </div>
-              <label className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#C9A227] bg-white px-4 py-2 text-xs font-semibold text-[#80610B] hover:bg-[#F3EBD1] transition-colors cursor-pointer whitespace-nowrap shrink-0">
+              <label
+                className={`inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[42px] ${
+                  uploadingImages || form.images.length >= MAX_PRODUCT_IMAGES
+                    ? 'border-[#D5CFC2] bg-[#EFECE4] text-[#7A7468] cursor-not-allowed'
+                    : 'border-[#C9A227] bg-white text-[#80610B] hover:bg-[#F3EBD1] cursor-pointer'
+                }`}
+              >
                 {uploadingImages ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Upload className="h-3.5 w-3.5" />
+                  <Upload className="h-4 w-4" />
                 )}
-                {uploadingImages ? 'Uploading...' : 'Upload Pictures'}
+                {uploadingImages
+                  ? 'Compressing & Uploading...'
+                  : form.images.length > 0
+                  ? 'Add More Pictures'
+                  : 'Upload Pictures'}
                 <input
                   type="file"
                   accept="image/*"
@@ -692,6 +790,89 @@ export function AdminProductsSection() {
                 />
               </label>
             </div>
+
+            {/* Overall & Per-Picture Progress Queue */}
+            {uploadQueue.length > 0 && (() => {
+              const completedCount = uploadQueue.filter(
+                (q) => q.stage === 'done' || q.stage === 'error'
+              ).length;
+              const overallPct = Math.round(
+                uploadQueue.reduce((sum, item) => sum + (item.stage === 'error' ? 100 : item.progress), 0) /
+                  uploadQueue.length
+              );
+              return (
+                <div className="space-y-3 rounded-xl border border-[#E5DFD2] bg-white p-3.5">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#0B0B0D]">
+                      <span>
+                        {uploadingImages
+                          ? `Processing ${Math.min(completedCount + 1, uploadQueue.length)} of ${uploadQueue.length} pictures...`
+                          : `Finished ${completedCount} of ${uploadQueue.length} pictures`}
+                      </span>
+                      <span className="font-mono tabular-nums text-[#80610B]">{overallPct}%</span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-[#EFECE4] overflow-hidden">
+                      <div
+                        className="h-full bg-[#D4AF37] transition-all duration-200"
+                        style={{ width: `${overallPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                    {uploadQueue.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center gap-3 rounded-lg border border-[#EFECE4] bg-[#FAF9F6] p-2"
+                      >
+                        <img
+                          src={item.previewUrl}
+                          alt={item.name}
+                          className="h-10 w-12 rounded object-cover bg-[#141418] shrink-0"
+                        />
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-[#0B0B0D] truncate">{item.name}</span>
+                            <span
+                              className={`shrink-0 font-semibold ${
+                                item.stage === 'done'
+                                  ? 'text-[#156C39]'
+                                  : item.stage === 'error'
+                                  ? 'text-red-700'
+                                  : 'text-[#80610B]'
+                              }`}
+                            >
+                              {item.stage === 'compressing' && 'Compressing...'}
+                              {item.stage === 'uploading' && 'Uploading...'}
+                              {item.stage === 'done' &&
+                                `${formatFileSize(item.originalBytes)} → ${formatFileSize(
+                                  item.compressedBytes ?? 0
+                                )}`}
+                              {item.stage === 'error' && 'Failed'}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-[#E5DFD2] overflow-hidden">
+                            <div
+                              className={`h-full transition-all duration-200 ${
+                                item.stage === 'done'
+                                  ? 'bg-[#1F9D55]'
+                                  : item.stage === 'error'
+                                  ? 'bg-red-500'
+                                  : 'bg-[#D4AF37]'
+                              }`}
+                              style={{ width: `${item.stage === 'error' ? 100 : item.progress}%` }}
+                            />
+                          </div>
+                          {item.error && (
+                            <p className="text-[11px] text-red-700 truncate">{item.error}</p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="flex gap-2">
               <input
@@ -737,12 +918,12 @@ export function AdminProductsSection() {
                         type="button"
                         onClick={() => handleRemoveImage(idx)}
                         aria-label={`Remove picture ${idx + 1}`}
-                        className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-black/75 text-white hover:bg-red-600 transition-colors cursor-pointer"
+                        className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-md bg-black/75 text-white hover:bg-red-600 transition-colors cursor-pointer"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="h-4 w-4" />
                       </button>
                     </div>
-                    <div className="px-2 py-1.5 flex items-center justify-between gap-1 text-[11px]">
+                    <div className="px-2 py-2 flex items-center justify-between gap-1 text-[11px]">
                       {idx === 0 ? (
                         <span className="font-semibold text-[#80610B]">Main Picture</span>
                       ) : (
@@ -760,18 +941,18 @@ export function AdminProductsSection() {
                           disabled={idx === 0}
                           onClick={() => handleMoveImage(idx, -1)}
                           aria-label="Move picture left"
-                          className="p-1 rounded hover:bg-[#EFECE4] disabled:opacity-30 cursor-pointer"
+                          className="p-1.5 rounded hover:bg-[#EFECE4] disabled:opacity-30 cursor-pointer"
                         >
-                          <ArrowLeft className="h-3 w-3" />
+                          <ArrowLeft className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           disabled={idx === form.images.length - 1}
                           onClick={() => handleMoveImage(idx, 1)}
                           aria-label="Move picture right"
-                          className="p-1 rounded hover:bg-[#EFECE4] disabled:opacity-30 cursor-pointer"
+                          className="p-1.5 rounded hover:bg-[#EFECE4] disabled:opacity-30 cursor-pointer"
                         >
-                          <ArrowRight className="h-3 w-3" />
+                          <ArrowRight className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>

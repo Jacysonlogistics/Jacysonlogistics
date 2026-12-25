@@ -13,6 +13,7 @@ import {
   ArrowLeft,
   ShieldAlert,
   LogOut,
+  Upload,
 } from 'lucide-react';
 import {
   supabase,
@@ -29,6 +30,7 @@ import { type PageId } from '../data/jacyson';
 import { VehicleImage } from '../components/VehicleImage';
 import { AdminCategoriesSection } from '../components/AdminCategoriesSection';
 import { AdminProductsSection } from '../components/AdminProductsSection';
+import { compressAndUploadImage, formatFileSize } from '../lib/imageUpload';
 
 interface AdminPageProps {
   onNavigate: (page: PageId) => void;
@@ -95,10 +97,62 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   const [deleteTarget, setDeleteTarget] = useState<FleetCar | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [uploadingCarImage, setUploadingCarImage] = useState(false);
+  const [carUploadProgress, setCarUploadProgress] = useState(0);
+  const [carUploadStage, setCarUploadStage] = useState('');
+
   const resetForm = () => {
     setForm(INITIAL_FORM);
     setEditingId(null);
     setFormError(null);
+    setCarUploadProgress(0);
+    setCarUploadStage('');
+  };
+
+  const handleCarImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setFormError(null);
+    setNotice(null);
+    setUploadingCarImage(true);
+    setCarUploadProgress(10);
+    setCarUploadStage('Compressing...');
+    try {
+      const result = await compressAndUploadImage(
+        file,
+        'product-images',
+        form.name || 'fleet-car',
+        {
+          folder: 'fleet',
+          fallbackBuckets: ['category-images'],
+          onStage: (stage, pct) => {
+            setCarUploadProgress(pct);
+            setCarUploadStage(stage === 'compressing' ? 'Compressing...' : 'Uploading...');
+          },
+        }
+      );
+
+      setForm((prev) => ({ ...prev, image_url: result.publicUrl }));
+      setCarUploadProgress(100);
+      setCarUploadStage(
+        `Uploaded (${formatFileSize(result.originalBytes)} → ${formatFileSize(result.compressedBytes)})`
+      );
+      setNotice(
+        `Car picture compressed (${formatFileSize(result.originalBytes)} → ${formatFileSize(
+          result.compressedBytes
+        )}) and uploaded. Click ${editingId !== null ? 'Update Car' : 'Save Car'} to apply.`
+      );
+    } catch (err) {
+      setCarUploadProgress(0);
+      setCarUploadStage('');
+      setFormError(
+        `Picture upload failed: ${getSafeErrorMessage(err)}. You can also paste a direct Image URL.`
+      );
+    } finally {
+      setUploadingCarImage(false);
+    }
   };
 
   useEffect(() => {
@@ -632,47 +686,93 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-end gap-4">
-              <div className="flex-1">
-                <label className="block text-xs font-semibold text-[#3A362E] mb-1.5">
-                  Image URL (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={form.image_url}
-                  onChange={(e) => setForm((prev) => ({ ...prev, image_url: e.target.value }))}
-                  placeholder="https://example.com/car-photo.jpg"
-                  className="w-full rounded-lg border border-[#D5CFC2] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#0B0B0D] placeholder:text-[#8E887B] focus:border-[#C9A227] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/25"
-                />
+            <div className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+                <div className="flex-1">
+                  <label className="block text-xs font-semibold text-[#3A362E] mb-1.5">
+                    Car Picture (Upload or URL — Optional)
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <label
+                      className={`inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 h-[42px] ${
+                        uploadingCarImage
+                          ? 'border-[#D5CFC2] bg-[#EFECE4] text-[#7A7468] cursor-not-allowed'
+                          : 'border-[#C9A227] bg-[#FBF9F2] text-[#80610B] hover:bg-[#F3EBD1] cursor-pointer'
+                      }`}
+                    >
+                      {uploadingCarImage ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Upload className="h-4 w-4" />
+                      )}
+                      {uploadingCarImage ? 'Uploading...' : 'Upload Picture'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingCarImage}
+                        onChange={handleCarImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      value={form.image_url}
+                      onChange={(e) => setForm((prev) => ({ ...prev, image_url: e.target.value }))}
+                      placeholder="https://example.com/car-photo.jpg or upload picture"
+                      className="flex-1 min-w-0 rounded-lg border border-[#D5CFC2] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#0B0B0D] placeholder:text-[#8E887B] focus:border-[#C9A227] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/25"
+                    />
+                  </div>
+                </div>
+                {form.image_url.trim() && isValidImageUrl(form.image_url.trim()) && (
+                  <div className="h-[42px] w-16 rounded-lg overflow-hidden border border-[#E5DFD2] bg-[#141418] shrink-0">
+                    <VehicleImage
+                      src={form.image_url.trim()}
+                      alt="Preview"
+                      className="h-full w-full object-cover"
+                      fallbackTitle="Preview"
+                    />
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={submitting || uploadingCarImage}
+                  className="gold-button inline-flex items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0 h-[42px]"
+                >
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : editingId !== null ? (
+                    <Pencil className="h-4 w-4" />
+                  ) : (
+                    <Plus className="h-4 w-4" />
+                  )}
+                  {submitting
+                    ? 'Saving...'
+                    : editingId !== null
+                    ? 'Update Car'
+                    : 'Save Car'}
+                </button>
               </div>
-              {form.image_url.trim() && isValidImageUrl(form.image_url.trim()) && (
-                <div className="h-11 w-16 rounded-lg overflow-hidden border border-[#E5DFD2] bg-[#141418] shrink-0">
-                  <VehicleImage
-                    src={form.image_url.trim()}
-                    alt="Preview"
-                    className="h-full w-full object-cover"
-                    fallbackTitle="Preview"
-                  />
+              <p className="text-[11px] text-[#6B6559]">
+                Phone camera photos up to 25 MB are automatically resized &amp; compressed before upload.
+              </p>
+              {(uploadingCarImage || carUploadStage) && (
+                <div className="max-w-md space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <span className={uploadingCarImage ? 'text-[#80610B]' : 'text-[#156C39]'}>
+                      {carUploadStage}
+                    </span>
+                    <span className="font-mono tabular-nums text-[#80610B]">{carUploadProgress}%</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[#EFECE4] overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-200 ${
+                        uploadingCarImage ? 'bg-[#D4AF37]' : 'bg-[#1F9D55]'
+                      }`}
+                      style={{ width: `${carUploadProgress}%` }}
+                    />
+                  </div>
                 </div>
               )}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="gold-button inline-flex items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0 h-[42px]"
-              >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : editingId !== null ? (
-                  <Pencil className="h-4 w-4" />
-                ) : (
-                  <Plus className="h-4 w-4" />
-                )}
-                {submitting
-                  ? 'Saving...'
-                  : editingId !== null
-                  ? 'Update Car'
-                  : 'Save Car'}
-              </button>
             </div>
           </form>
         </div>
