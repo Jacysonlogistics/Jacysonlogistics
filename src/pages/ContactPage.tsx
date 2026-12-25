@@ -117,7 +117,7 @@ export function ContactPage() {
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#80610B]">
                   Email Address
                 </p>
-                <p className="text-lg font-bold text-[#0B0B0D] mt-1 break-all">
+                <p className="text-base sm:text-lg font-bold text-[#0B0B0D] mt-1 break-all sm:break-words leading-snug">
                   {COMPANY.email}
                 </p>
                 <p className="text-sm text-[#5A5448] mt-2">
@@ -154,6 +154,18 @@ export function ContactPage() {
                   <div>
                     <p className="font-semibold text-white">Operating Hours</p>
                     <p className="text-white/70 mt-0.5">{COMPANY.hours}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Mail className="h-4 w-4 text-[#D4AF37] shrink-0 mt-1" />
+                  <div className="min-w-0">
+                    <p className="font-semibold text-white">Official Email</p>
+                    <a
+                      href={`mailto:${COMPANY.email}`}
+                      className="text-white/80 hover:text-[#D4AF37] transition-colors mt-0.5 inline-block break-all"
+                    >
+                      {COMPANY.email}
+                    </a>
                   </div>
                 </div>
               </div>

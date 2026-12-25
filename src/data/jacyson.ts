@@ -23,7 +23,7 @@ export const COMPANY = {
   phoneDisplay: '08064212830',
   phoneIntl: '+2348064212830',
   whatsappNumber: '2348064212830',
-  email: 'jacysonlogistics@gmail.com',
+  email: 'info@jacysonlogistics.com',
   logoPath: '/assets/aistudio/IMG-20261218-WA0005_11d941b7.jpg',
   headquarters: 'Lagos & Nationwide, Nigeria',
   hours: 'Mon – Sat: 8:00 AM – 6:30 PM (24/7 Dispatch Support)',
