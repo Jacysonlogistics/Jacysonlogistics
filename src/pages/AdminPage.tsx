@@ -28,6 +28,7 @@ import { useAuth } from '../context/AuthContext';
 import { type PageId } from '../data/jacyson';
 import { VehicleImage } from '../components/VehicleImage';
 import { AdminCategoriesSection } from '../components/AdminCategoriesSection';
+import { AdminProductsSection } from '../components/AdminProductsSection';
 
 interface AdminPageProps {
   onNavigate: (page: PageId) => void;
@@ -75,7 +76,7 @@ function getStatusBadgeClass(status: string): string {
 
 export function AdminPage({ onNavigate }: AdminPageProps) {
   const { session, authLoading, isAdmin, signOut } = useAuth();
-  const [activeTab, setActiveTab] = useState<'cars' | 'categories'>('cars');
+  const [activeTab, setActiveTab] = useState<'cars' | 'products' | 'categories'>('cars');
   const [loggingOut, setLoggingOut] = useState(false);
 
   const [cars, setCars] = useState<FleetCar[]>([]);
@@ -425,6 +426,17 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab('products')}
+              className={`rounded-md px-5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                activeTab === 'products'
+                  ? 'bg-[#D4AF37] text-[#0B0B0D]'
+                  : 'text-white/75 hover:text-white'
+              }`}
+            >
+              Products
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('categories')}
               className={`rounded-md px-5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'categories'
@@ -442,6 +454,8 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-10 lg:py-12 space-y-8">
         {activeTab === 'categories' ? (
           <AdminCategoriesSection />
+        ) : activeTab === 'products' ? (
+          <AdminProductsSection />
         ) : (
         <>
         {notice && (

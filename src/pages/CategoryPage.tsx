@@ -1,23 +1,94 @@
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, MessageCircle, Phone, Loader2, AlertCircle } from 'lucide-react';
 import { useCategories } from '../context/CategoriesContext';
+import { useProducts } from '../context/ProductsContext';
 import { useAuth } from '../context/AuthContext';
+import { supabase, formatPricePerDay, type FleetCar } from '../lib/supabase';
 import { getCategoryIcon, PLATFORM_LINK_BY_SLUG, resolveCategoryImage } from '../lib/categoryIcons';
+import { formatProductPrice, getProductMainImage } from '../lib/products';
 import { COMPANY, TEL_LINK, getWhatsAppUrl, type PageId } from '../data/jacyson';
 import { VehicleImage } from '../components/VehicleImage';
 
 interface CategoryPageProps {
   slug: string;
   onNavigate: (page: PageId) => void;
+  onNavigateProduct: (id: string) => void;
   onOpenQuote: (serviceName?: string) => void;
 }
 
-export function CategoryPage({ slug, onNavigate, onOpenQuote }: CategoryPageProps) {
+export function CategoryPage({
+  slug,
+  onNavigate,
+  onNavigateProduct,
+  onOpenQuote,
+}: CategoryPageProps) {
   const { allCategories, activeCategories, loading, error } = useCategories();
+  const { activeProducts, loading: productsLoading } = useProducts();
   const { isAdmin } = useAuth();
 
   const normalizedSlug = slug.trim().toLowerCase();
+  const isBuyCarsCategory = normalizedSlug === 'buy-cars';
   const pool = isAdmin ? allCategories : activeCategories;
   const category = pool.find((c) => c.slug.toLowerCase() === normalizedSlug);
+
+  const [fleetCars, setFleetCars] = useState<FleetCar[]>([]);
+  const [fleetLoading, setFleetLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isBuyCarsCategory) {
+      setFleetCars([]);
+      return;
+    }
+    let active = true;
+    setFleetLoading(true);
+    void (async () => {
+      try {
+        const { data, error: carErr } = await supabase
+          .from('cars')
+          .select('id, name, plate_number, driver_name, driver_phone, price_per_day, image_url, status, created_at')
+          .eq('status', 'Available')
+          .order('created_at', { ascending: false });
+        if (carErr) throw carErr;
+        if (active) setFleetCars((data as FleetCar[]) ?? []);
+      } catch {
+        if (active) setFleetCars([]);
+      } finally {
+        if (active) setFleetLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isBuyCarsCategory]);
+
+  const categoryCards = useMemo(() => {
+    if (!category) return [];
+    const productItems = activeProducts
+      .filter((p) => p.category_id === category.id)
+      .map((p) => ({
+        key: p.id,
+        routeId: p.id,
+        name: p.name,
+        categoryName: category.name,
+        priceLabel: formatProductPrice(p.price_ngn, p.price_on_request),
+        imageUrl: getProductMainImage(p.images, category.slug),
+        statusLabel: p.condition_status || 'Available',
+      }));
+
+    if (!isBuyCarsCategory) return productItems;
+
+    const fleetItems = fleetCars.map((car) => ({
+      key: `fleet-${car.id}`,
+      routeId: `fleet-${car.id}`,
+      name: car.name,
+      categoryName: category.name,
+      priceLabel: formatPricePerDay(car.price_per_day),
+      imageUrl: car.image_url?.trim() || resolveCategoryImage(null, category.slug),
+      statusLabel: car.status || 'Available',
+    }));
+
+    return [...productItems, ...fleetItems];
+  }, [category, activeProducts, isBuyCarsCategory, fleetCars]);
 
   if (loading) {
     return (
@@ -204,6 +275,97 @@ export function CategoryPage({ slug, onNavigate, onOpenQuote }: CategoryPageProp
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Products belonging strictly to this Category */}
+      <section className="bg-white text-[#0B0B0D] py-16 lg:py-20 border-t border-[#E5DFD2]">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#80610B]">
+                {category.name}
+              </p>
+              <h2 className="text-3xl font-bold mt-2 text-[#0B0B0D]">
+                Available Products &amp; Listings
+              </h2>
+            </div>
+            {categoryCards.length > 0 && (
+              <p className="text-sm font-medium text-[#5A5448] tabular-nums">
+                {categoryCards.length} item{categoryCards.length === 1 ? '' : 's'}
+              </p>
+            )}
+          </div>
+
+          {productsLoading || fleetLoading ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E5DFD2] bg-[#FAF9F6] py-14 text-[#5A5448]">
+              <Loader2 className="h-6 w-6 animate-spin text-[#80610B] mb-2.5" />
+              <p className="text-sm font-medium">Loading {category.name} listings...</p>
+            </div>
+          ) : categoryCards.length === 0 ? (
+            <div className="rounded-2xl border border-[#E5DFD2] bg-[#FAF9F6] p-10 sm:p-14 text-center space-y-4">
+              <p className="text-lg font-bold text-[#0B0B0D]">
+                No products available yet. Contact us on WhatsApp.
+              </p>
+              <p className="text-sm text-[#5A5448] max-w-md mx-auto">
+                Ask our team directly about current availability, custom bookings, or pricing for{' '}
+                {category.name}.
+              </p>
+              <a
+                href={getWhatsAppUrl(
+                  `Hello ${COMPANY.name}, I would like to enquire about available items in ${category.name}.`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1F9D55] px-6 py-3 text-sm font-semibold text-white hover:bg-[#198246] transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Contact us on WhatsApp
+              </a>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {categoryCards.map((item) => (
+                <a
+                  key={item.key}
+                  href={`/products/${item.routeId}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigateProduct(item.routeId);
+                  }}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5DFD2] bg-[#FAF9F6] hover:border-[#C9A227] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+                >
+                  <div className="aspect-[16/10] w-full overflow-hidden bg-[#141418]">
+                    <VehicleImage
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      fallbackTitle={item.name}
+                    />
+                  </div>
+                  <div className="flex-1 flex flex-col justify-between p-5 gap-3">
+                    <div>
+                      <p className="text-xs font-medium text-[#6B6559]">
+                        {item.categoryName} · {item.statusLabel}
+                      </p>
+                      <h3 className="text-lg sm:text-xl font-bold text-[#0B0B0D] mt-1 leading-snug">
+                        {item.name}
+                      </h3>
+                    </div>
+                    <div className="pt-3 border-t border-[#E5DFD2] flex items-center justify-between gap-2">
+                      <p className="font-mono text-base sm:text-lg font-semibold text-[#80610B] tabular-nums">
+                        {item.priceLabel}
+                      </p>
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B0B0D] group-hover:text-[#80610B]">
+                        View Details
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </div>
+                </a>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </div>

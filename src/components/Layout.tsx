@@ -46,6 +46,7 @@ const PAGE_WA_MESSAGES: Record<PageId, string> = {
   register: 'Hello Jacyson Logistics & Auto Services, I need help creating an account.',
   profile: 'Hello Jacyson Logistics & Auto Services, I have a question about my account.',
   category: 'Hello Jacyson Logistics & Auto Services, I would like a quote for one of your services.',
+  product: 'Hello Jacyson Logistics & Auto Services, I would like to enquire about a product on your website.',
   admin: 'Hello Jacyson Logistics & Auto Services, I need assistance with fleet management.',
 };
 

@@ -11,6 +11,7 @@ export type PageId =
   | 'register'
   | 'profile'
   | 'category'
+  | 'product'
   | 'admin';
 
 export const COMPANY = {

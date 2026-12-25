@@ -24,13 +24,16 @@ import {
   type FleetCar,
 } from '../lib/supabase';
 import { useCategories } from '../context/CategoriesContext';
+import { useProducts } from '../context/ProductsContext';
 import { getCategoryIcon, resolveCategoryImage } from '../lib/categoryIcons';
+import { formatProductPrice, getProductMainImage } from '../lib/products';
 import { BrandLogo } from '../components/BrandLogo';
 import { VehicleImage } from '../components/VehicleImage';
 
 interface HomePageProps {
   onNavigate: (page: PageId) => void;
   onNavigateCategory: (slug: string) => void;
+  onNavigateProduct: (id: string) => void;
 }
 
 const WHY_CHOOSE = [
@@ -54,8 +57,13 @@ const WHY_CHOOSE = [
   },
 ];
 
-export function HomePage({ onNavigate, onNavigateCategory }: HomePageProps) {
+export function HomePage({
+  onNavigate,
+  onNavigateCategory,
+  onNavigateProduct,
+}: HomePageProps) {
   const { activeCategories, loading: categoriesLoading } = useCategories();
+  const { featuredProducts } = useProducts();
   const [fleetCars, setFleetCars] = useState<FleetCar[]>([]);
   const [fleetLoading, setFleetLoading] = useState(true);
   const [fleetError, setFleetError] = useState<string | null>(null);
@@ -382,6 +390,68 @@ export function HomePage({ onNavigate, onNavigateCategory }: HomePageProps) {
           )}
         </div>
       </section>
+
+      {/* Featured Products (shown automatically when Admin marks products as Featured) */}
+      {featuredProducts.length > 0 && (
+        <section className="bg-[#FAF9F6] text-[#0B0B0D] py-16 lg:py-24 border-t border-[#E5DFD2]">
+          <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl mb-10">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#80610B]">
+                Handpicked Highlights
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-bold mt-2 text-[#0B0B0D]">
+                Featured Products
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {featuredProducts.map((product) => {
+                const cat = activeCategories.find((c) => c.id === product.category_id);
+                return (
+                  <a
+                    key={product.id}
+                    href={`/products/${product.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigateProduct(product.id);
+                    }}
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5DFD2] bg-white hover:border-[#C9A227] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+                  >
+                    <div className="aspect-[16/10] w-full overflow-hidden bg-[#141418]">
+                      <VehicleImage
+                        src={getProductMainImage(product.images, cat?.slug)}
+                        alt={product.name}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        fallbackTitle={product.name}
+                      />
+                    </div>
+                    <div className="flex-1 flex flex-col justify-between p-5 gap-3">
+                      <div>
+                        <p className="text-xs font-medium text-[#6B6559]">
+                          {cat?.name ?? 'Featured Listing'}
+                          {product.condition_status ? ` · ${product.condition_status}` : ''}
+                        </p>
+                        <h3 className="text-lg sm:text-xl font-bold text-[#0B0B0D] mt-1 leading-snug">
+                          {product.name}
+                        </h3>
+                      </div>
+                      <div className="pt-3 border-t border-[#ECE7DC] flex items-center justify-between gap-2">
+                        <p className="font-mono text-base sm:text-lg font-semibold text-[#80610B] tabular-nums">
+                          {formatProductPrice(product.price_ngn, product.price_on_request)}
+                        </p>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B0B0D] group-hover:text-[#80610B]">
+                          View Details
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Featured Vehicles Preview */}
       <section className="bg-white text-[#0B0B0D] py-16 lg:py-24 border-t border-[#E5DFD2]">
