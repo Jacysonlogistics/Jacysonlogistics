@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { UserPlus, AlertCircle, CheckCircle2, Loader2, ArrowLeft } from 'lucide-react';
 import { supabase, getSafeErrorMessage } from '../lib/supabase';
-import { useAuth } from '../context/AuthContext';
+import { isAdminEmail, useAuth } from '../context/AuthContext';
 import { COMPANY, type PageId } from '../data/jacyson';
 
 interface RegisterPageProps {
@@ -83,9 +83,7 @@ export function RegisterPage({ onNavigate }: RegisterPageProps) {
 
       if (data.session && createdUser) {
         await refreshProfile(createdUser);
-        const isUserAdmin =
-          trimmedEmail.toLowerCase() === 'jacysonlogistics@gmail.com';
-        onNavigate(isUserAdmin ? 'admin' : 'profile');
+        onNavigate(isAdminEmail(trimmedEmail) ? 'admin' : 'profile');
         return;
       }
 

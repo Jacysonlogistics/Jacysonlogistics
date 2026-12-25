@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   User,
   LogOut,
+  LayoutDashboard,
 } from 'lucide-react';
 import {
   COMPANY,
@@ -60,7 +61,7 @@ export function Layout({
   onCloseQuote,
   children,
 }: LayoutProps) {
-  const { session, firstName, signOut } = useAuth();
+  const { session, isAdmin, firstName, signOut } = useAuth();
   const { activeCategories } = useCategories();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -128,17 +129,31 @@ export function Layout({
           <div className="flex items-center gap-2 shrink-0">
             {session ? (
               <div className="flex items-center gap-1.5 shrink-0">
-                <a
-                  href="/profile"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleNav('profile');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-black/25 bg-black/10 px-3 py-2 text-xs sm:text-[13px] font-semibold text-[#0B0B0D] hover:bg-black/20 transition-colors whitespace-nowrap shrink-0 max-w-[125px] focus-gold"
-                >
-                  <User className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{firstName}</span>
-                </a>
+                {isAdmin ? (
+                  <a
+                    href="/admin"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleNav('admin');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B0B0D] px-3 py-2 text-xs sm:text-[13px] font-semibold text-[#D4AF37] hover:bg-[#1E1E24] transition-colors whitespace-nowrap shrink-0 focus-gold"
+                  >
+                    <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
+                    <span>Admin</span>
+                  </a>
+                ) : (
+                  <a
+                    href="/profile"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleNav('profile');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-black/25 bg-black/10 px-3 py-2 text-xs sm:text-[13px] font-semibold text-[#0B0B0D] hover:bg-black/20 transition-colors whitespace-nowrap shrink-0 max-w-[125px] focus-gold"
+                  >
+                    <User className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{firstName}</span>
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -159,7 +174,7 @@ export function Layout({
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-black/30 bg-white/55 px-3 py-2 text-xs sm:text-[13px] font-semibold text-[#0B0B0D] hover:bg-white/85 transition-colors whitespace-nowrap shrink-0 focus-gold"
               >
-                Sign In
+                Login
               </a>
             )}
 
@@ -226,23 +241,41 @@ export function Layout({
 
             <div className="p-5 border-t border-[#2B261B] space-y-2.5">
               {session ? (
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleNav('profile')}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D4AF37] px-3 py-2.5 text-sm font-semibold text-[#0B0B0D] hover:brightness-105 transition-all cursor-pointer truncate"
-                  >
-                    <User className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{firstName}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/25 px-3 py-2.5 text-sm font-semibold text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    Logout
-                  </button>
+                <div className="space-y-2.5">
+                  <p className="text-[11px] text-white/65 truncate px-0.5">
+                    Signed in as{' '}
+                    <span className="text-white/95 font-medium">{session.user?.email}</span>
+                  </p>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleNav('admin')}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#D4AF37] px-4 py-2.5 text-sm font-semibold text-[#0B0B0D] hover:brightness-105 transition-all cursor-pointer"
+                    >
+                      <LayoutDashboard className="h-4 w-4 shrink-0" />
+                      Admin Dashboard
+                    </button>
+                  )}
+                  <div className="flex gap-2">
+                    {!isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => handleNav('profile')}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D4AF37] px-3 py-2.5 text-sm font-semibold text-[#0B0B0D] hover:brightness-105 transition-all cursor-pointer truncate"
+                      >
+                        <User className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{firstName}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className={`${isAdmin ? 'w-full' : ''} inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/25 px-3 py-2.5 text-sm font-semibold text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap`}
+                    >
+                      <LogOut className="h-4 w-4" />
+                      Logout
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <button
@@ -250,7 +283,7 @@ export function Layout({
                   onClick={() => handleNav('login')}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#D4AF37] px-4 py-2.5 text-sm font-semibold text-[#0B0B0D] hover:brightness-105 transition-all cursor-pointer"
                 >
-                  Sign In
+                  Login
                 </button>
               )}
 

@@ -20,7 +20,7 @@ export interface CustomerProfile {
 }
 
 export function isAdminEmail(email: string | null | undefined): boolean {
-  return email?.trim().toLowerCase() === ADMIN_EMAIL;
+  return email?.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
 }
 
 interface AuthContextValue {
