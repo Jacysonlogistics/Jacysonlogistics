@@ -11,9 +11,6 @@ import {
   Eye,
   EyeOff,
   Star,
-  Copy,
-  Check,
-  Database,
   ArrowLeft,
   ArrowRight,
   Package,
@@ -23,7 +20,6 @@ import { useCategories } from '../context/CategoriesContext';
 import { useProducts } from '../context/ProductsContext';
 import {
   MAX_PRODUCT_IMAGES,
-  PRODUCTS_SETUP_SQL,
   PRODUCT_STATUS_OPTIONS,
   formatProductPrice,
   getProductMainImage,
@@ -89,7 +85,7 @@ function getConditionClass(status: string | null): string {
 
 export function AdminProductsSection() {
   const { allCategories, activeCategories, loading: categoriesLoading } = useCategories();
-  const { allProducts, loading, error, tableMissing, refreshProducts } = useProducts();
+  const { allProducts, loading, error, refreshProducts } = useProducts();
 
   const [form, setForm] = useState<ProductFormState>(INITIAL_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -104,8 +100,6 @@ export function AdminProductsSection() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProductRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [copiedSql, setCopiedSql] = useState(false);
-  const [showSqlDrawer, setShowSqlDrawer] = useState(false);
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, { name: string; slug: string; is_active: boolean }>();
@@ -148,16 +142,6 @@ export function AdminProductsSection() {
     setImageUrlInput('');
     clearUploadQueue();
     setFormError(null);
-  };
-
-  const handleCopySql = async () => {
-    try {
-      await navigator.clipboard.writeText(PRODUCTS_SETUP_SQL);
-      setCopiedSql(true);
-      window.setTimeout(() => setCopiedSql(false), 2500);
-    } catch {
-      setShowSqlDrawer(true);
-    }
   };
 
   const handleEdit = (product: ProductRecord) => {
@@ -355,11 +339,6 @@ export function AdminProductsSection() {
     setFormError(null);
     setNotice(null);
 
-    if (tableMissing) {
-      setFormError('Please run the SQL Setup script in your Supabase SQL Editor first to create the products table.');
-      return;
-    }
-
     const name = form.name.trim();
     if (!name) {
       setFormError('Product Name is required.');
@@ -430,7 +409,6 @@ export function AdminProductsSection() {
   };
 
   const handleToggleActive = async (product: ProductRecord) => {
-    if (tableMissing) return;
     setBusyId(product.id);
     setFormError(null);
     try {
@@ -453,7 +431,6 @@ export function AdminProductsSection() {
   };
 
   const handleToggleFeatured = async (product: ProductRecord) => {
-    if (tableMissing) return;
     setBusyId(product.id);
     setFormError(null);
     try {
@@ -501,64 +478,6 @@ export function AdminProductsSection() {
 
   return (
     <div className="space-y-8">
-      {/* SQL Setup Banner (always shown when table is missing, or expandable anytime) */}
-      {(tableMissing || showSqlDrawer) && (
-        <div className="rounded-2xl border border-[#C9A227] bg-[#FBF9F2] p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <Database className="h-5 w-5 text-[#80610B] shrink-0 mt-0.5" />
-              <div>
-                <h2 className="text-base font-bold text-[#0B0B0D]">
-                  {tableMissing
-                    ? 'One-time Supabase Setup Required for Products'
-                    : 'Supabase Products SQL Setup & Permissions'}
-                </h2>
-                <p className="text-sm text-[#4A463E] mt-1 leading-relaxed">
-                  Run this SQL script once in your Supabase SQL Editor to create the{' '}
-                  <code className="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-[#E5DFD2]">
-                    public.products
-                  </code>{' '}
-                  table (linked to{' '}
-                  <code className="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-[#E5DFD2]">
-                    categories
-                  </code>
-                  ), all required <code className="font-mono text-xs">GRANT</code> permissions, RLS
-                  policies, and the{' '}
-                  <code className="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-[#E5DFD2]">
-                    product-images
-                  </code>{' '}
-                  storage bucket.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleCopySql}
-                className="gold-button inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
-                {copiedSql ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedSql ? 'Copied SQL!' : 'Copy SQL Setup'}
-              </button>
-              {!tableMissing && (
-                <button
-                  type="button"
-                  onClick={() => setShowSqlDrawer(false)}
-                  aria-label="Hide SQL setup"
-                  className="p-2 rounded-lg text-[#5A5448] hover:bg-black/5 cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <pre className="max-h-60 overflow-auto rounded-xl bg-[#0B0B0D] p-4 text-[11px] leading-relaxed text-[#E9E4D8] font-mono border border-[#2B261B]">
-            {PRODUCTS_SETUP_SQL}
-          </pre>
-        </div>
-      )}
-
       {notice && (
         <div
           role="status"
@@ -603,28 +522,16 @@ export function AdminProductsSection() {
               Upload products into any active category. Up to {MAX_PRODUCT_IMAGES} pictures per product — the first picture is the main picture.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            {!tableMissing && !showSqlDrawer && (
-              <button
-                type="button"
-                onClick={() => setShowSqlDrawer(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5CFC2] px-3.5 py-2 text-xs font-semibold text-[#4A463E] hover:border-[#C9A227] hover:text-[#0B0B0D] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <Database className="h-3.5 w-3.5" />
-                Copy SQL Setup
-              </button>
-            )}
-            {editingId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5CFC2] px-4 py-2 text-xs font-semibold text-[#0B0B0D] hover:bg-[#F7F5F0] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <X className="h-3.5 w-3.5" />
-                Cancel Edit
-              </button>
-            )}
-          </div>
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5CFC2] px-4 py-2 text-xs font-semibold text-[#0B0B0D] hover:bg-[#F7F5F0] transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
+            >
+              <X className="h-3.5 w-3.5" />
+              Cancel Edit
+            </button>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
@@ -1056,9 +963,7 @@ export function AdminProductsSection() {
             <Package className="h-8 w-8 text-[#8E887B] mx-auto opacity-70" />
             <p className="text-base font-bold text-[#0B0B0D]">No products found</p>
             <p className="text-sm text-[#5A5448] max-w-md mx-auto">
-              {tableMissing
-                ? 'Run the SQL Setup script above in Supabase first, then add products using the form.'
-                : categoryFilter === 'all'
+              {categoryFilter === 'all'
                 ? 'Add your first product above to display it inside its category page.'
                 : 'No products uploaded into this category yet.'}
             </p>

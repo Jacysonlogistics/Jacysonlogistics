@@ -12,14 +12,10 @@ import {
   EyeOff,
   ArrowUp,
   ArrowDown,
-  Copy,
-  Check,
-  Database,
 } from 'lucide-react';
 import { supabase, getSafeErrorMessage, isValidImageUrl } from '../lib/supabase';
 import { useCategories } from '../context/CategoriesContext';
 import {
-  CATEGORIES_SETUP_SQL,
   CATEGORY_ICON_OPTIONS,
   getCategoryIcon,
   resolveCategoryImage,
@@ -53,7 +49,7 @@ const INITIAL_FORM: CategoryFormState = {
 };
 
 export function AdminCategoriesSection() {
-  const { allCategories, loading, error, tableMissing, refreshCategories } = useCategories();
+  const { allCategories, loading, error, refreshCategories } = useCategories();
   const [form, setForm] = useState<CategoryFormState>(INITIAL_FORM);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -66,7 +62,6 @@ export function AdminCategoriesSection() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CategoryRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [sqlCopied, setSqlCopied] = useState(false);
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -158,11 +153,6 @@ export function AdminCategoriesSection() {
     setFormError(null);
     setNotice(null);
 
-    if (tableMissing) {
-      setFormError('Please run the SQL setup snippet in your Supabase SQL Editor first to create the categories table.');
-      return;
-    }
-
     const name = form.name.trim();
     const slug = slugifyCategoryName(form.slug || name);
     const displayOrder = Number.parseInt(form.display_order, 10);
@@ -223,10 +213,6 @@ export function AdminCategoriesSection() {
   };
 
   const handleToggleActive = async (cat: CategoryRecord) => {
-    if (tableMissing) {
-      setFormError('Please create the categories table in Supabase first using the SQL setup above.');
-      return;
-    }
     setBusyId(cat.id);
     setFormError(null);
     try {
@@ -250,10 +236,6 @@ export function AdminCategoriesSection() {
   };
 
   const handleAdjustOrder = async (cat: CategoryRecord, delta: number) => {
-    if (tableMissing) {
-      setFormError('Please create the categories table in Supabase first using the SQL setup above.');
-      return;
-    }
     setBusyId(cat.id);
     setFormError(null);
     try {
@@ -299,53 +281,10 @@ export function AdminCategoriesSection() {
     }
   };
 
-  const handleCopySql = async () => {
-    try {
-      await navigator.clipboard.writeText(CATEGORIES_SETUP_SQL);
-      setSqlCopied(true);
-      setTimeout(() => setSqlCopied(false), 2500);
-    } catch {
-      setSqlCopied(false);
-    }
-  };
-
   const PreviewIcon = getCategoryIcon(form.icon);
 
   return (
     <div className="space-y-8">
-      {/* One-time Database Setup Banner (only visible when public.categories doesn't exist yet) */}
-      {tableMissing && (
-        <div className="rounded-2xl border border-[#D4AF37] bg-[#FBF6E6] p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <Database className="h-5 w-5 text-[#80610B] shrink-0 mt-0.5" />
-              <div>
-                <h2 className="font-sans text-base font-bold text-[#0B0B0D]">
-                  One-time Supabase Setup Required for Categories
-                </h2>
-                <p className="text-sm text-[#4A463E] mt-1">
-                  The <span className="font-mono font-semibold">public.categories</span> table
-                  does not exist yet in your Supabase project. Run this SQL once in your Supabase
-                  SQL Editor to create the table, security rules, image upload bucket, and seed all
-                  existing categories plus <strong>Container Logistics</strong>.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleCopySql}
-              className="gold-button inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-            >
-              {sqlCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {sqlCopied ? 'SQL Copied' : 'Copy SQL Setup'}
-            </button>
-          </div>
-          <pre className="max-h-48 overflow-auto rounded-xl bg-[#0B0B0D] p-4 text-[11px] leading-relaxed text-white/90 font-mono">
-            {CATEGORIES_SETUP_SQL}
-          </pre>
-        </div>
-      )}
-
       {notice && (
         <div
           role="status"
