@@ -10,6 +10,7 @@ export type PageId =
   | 'login'
   | 'register'
   | 'profile'
+  | 'category'
   | 'admin';
 
 export const COMPANY = {

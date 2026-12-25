@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Car } from 'lucide-react';
 
 interface VehicleImageProps {
@@ -15,6 +15,10 @@ export function VehicleImage({
   fallbackTitle = 'Jacyson Auto',
 }: VehicleImageProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (failed || !src) {
     return (

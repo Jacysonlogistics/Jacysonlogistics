@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { X, MessageCircle, Phone, CheckCircle2, ArrowRight } from 'lucide-react';
 import { COMPANY, TEL_LINK, getWhatsAppUrl } from '../data/jacyson';
+import { useCategories } from '../context/CategoriesContext';
 
 interface QuoteModalProps {
   open: boolean;
@@ -8,25 +9,26 @@ interface QuoteModalProps {
   initialService?: string;
 }
 
-const SERVICE_OPTIONS = [
-  'Nationwide Delivery',
-  'Haulage & Trucking',
-  'Clearing & Forwarding',
-  'Warehousing & Storage',
-  'Buy a Car',
-  'Sell My Car',
-  'Move / Transport a Car',
-  'Auto Services & Vehicle Papers',
-];
-
-export function QuoteModal({ open, onClose, initialService = 'Nationwide Delivery' }: QuoteModalProps) {
+export function QuoteModal({ open, onClose, initialService }: QuoteModalProps) {
+  const { activeCategories } = useCategories();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [service, setService] = useState(initialService);
+  const [service, setService] = useState(initialService || '');
   const [route, setRoute] = useState('');
   const [details, setDetails] = useState('');
   const [error, setError] = useState('');
   const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    if (initialService) {
+      setService(initialService);
+    } else if (activeCategories.length > 0) {
+      setService((prev) =>
+        activeCategories.some((cat) => cat.name === prev) ? prev : activeCategories[0].name
+      );
+    }
+  }, [open, initialService, activeCategories]);
 
   if (!open) return null;
 
@@ -134,18 +136,22 @@ export function QuoteModal({ open, onClose, initialService = 'Nationwide Deliver
 
               <div>
                 <label className="block text-xs font-semibold text-[#3A362E] mb-1.5">
-                  Service Needed
+                  Category / Service Needed
                 </label>
                 <select
                   value={service}
                   onChange={(e) => setService(e.target.value)}
                   className="w-full rounded-lg border border-[#D5CFC2] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#0B0B0D] focus:border-[#C9A227] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/25"
                 >
-                  {SERVICE_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
+                  {activeCategories.length === 0 ? (
+                    <option value="General Inquiry">General Inquiry</option>
+                  ) : (
+                    activeCategories.map((cat) => (
+                      <option key={cat.id} value={cat.name}>
+                        {cat.name}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 

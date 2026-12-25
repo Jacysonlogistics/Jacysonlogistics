@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Menu,
   X,
@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   User,
   LogOut,
+  ChevronDown,
 } from 'lucide-react';
 import {
   COMPANY,
@@ -17,12 +18,20 @@ import {
   type PageId,
 } from '../data/jacyson';
 import { useAuth } from '../context/AuthContext';
+import { useCategories } from '../context/CategoriesContext';
+import { getCategoryIcon } from '../lib/categoryIcons';
 import { BrandLogo } from './BrandLogo';
 import { QuoteModal } from './QuoteModal';
 
 interface LayoutProps {
   activePage: PageId;
+  activeCategorySlug?: string | null;
   onNavigate: (page: PageId) => void;
+  onNavigateCategory: (slug: string) => void;
+  quoteOpen: boolean;
+  quoteInitialService?: string;
+  onOpenQuote: (serviceName?: string) => void;
+  onCloseQuote: () => void;
   children: ReactNode;
 }
 
@@ -38,17 +47,79 @@ const PAGE_WA_MESSAGES: Record<PageId, string> = {
   login: 'Hello Jacyson Logistics & Auto Services, I need help signing in to my account.',
   register: 'Hello Jacyson Logistics & Auto Services, I need help creating an account.',
   profile: 'Hello Jacyson Logistics & Auto Services, I have a question about my account.',
+  category: 'Hello Jacyson Logistics & Auto Services, I would like a quote for one of your services.',
   admin: 'Hello Jacyson Logistics & Auto Services, I need assistance with fleet management.',
 };
 
-export function Layout({ activePage, onNavigate, children }: LayoutProps) {
+export function Layout({
+  activePage,
+  activeCategorySlug,
+  onNavigate,
+  onNavigateCategory,
+  quoteOpen,
+  quoteInitialService,
+  onOpenQuote,
+  onCloseQuote,
+  children,
+}: LayoutProps) {
   const { session, firstName, signOut } = useAuth();
+  const { activeCategories, loading: categoriesLoading } = useCategories();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [categoriesDropdownOpen, setCategoriesDropdownOpen] = useState(false);
+  const [mobileCategoriesOpen, setMobileCategoriesOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setCategoriesDropdownOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCategoriesDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+      if (closeTimerRef.current) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const openDropdownHover = () => {
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setCategoriesDropdownOpen(true);
+  };
+
+  const closeDropdownHover = () => {
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setCategoriesDropdownOpen(false);
+    }, 150);
+  };
 
   const handleNav = (page: PageId) => {
     setMobileMenuOpen(false);
+    setCategoriesDropdownOpen(false);
     onNavigate(page);
+  };
+
+  const handleCategoryNav = (slug: string) => {
+    setMobileMenuOpen(false);
+    setCategoriesDropdownOpen(false);
+    setMobileCategoriesOpen(false);
+    onNavigateCategory(slug);
   };
 
   const handleSignOut = async () => {
@@ -72,12 +143,117 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
             <BrandLogo variant="header" />
           </button>
 
-          {/* Zone 2: Single-line navigation across platforms */}
+          {/* Zone 2: Single-line navigation across platforms + dynamic Categories dropdown */}
           <nav
-            className="hidden xl:flex items-center gap-6 text-[13px] font-semibold text-[#0B0B0D]"
+            className="hidden xl:flex items-center gap-4 2xl:gap-5 text-[13px] font-semibold text-[#0B0B0D]"
             aria-label="Primary navigation"
           >
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter((item) => item.id === 'home').map((item) => {
+              const isActive = activePage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNav(item.id)}
+                  className={`relative py-1 whitespace-nowrap shrink-0 cursor-pointer transition-opacity focus-gold ${
+                    isActive ? 'text-black' : 'text-black/75 hover:text-black'
+                  }`}
+                >
+                  {item.shortLabel}
+                  <span
+                    className={`absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[#0B0B0D] transition-transform duration-200 origin-left ${
+                      isActive ? 'scale-x-100' : 'scale-x-0'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+
+            {/* Dynamic Categories Dropdown (hover & click) */}
+            <div
+              ref={dropdownRef}
+              className="relative"
+              onMouseEnter={openDropdownHover}
+              onMouseLeave={closeDropdownHover}
+            >
+              <button
+                type="button"
+                aria-expanded={categoriesDropdownOpen}
+                aria-haspopup="menu"
+                onClick={() => setCategoriesDropdownOpen((prev) => !prev)}
+                className={`relative inline-flex items-center gap-1 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-opacity focus-gold ${
+                  activePage === 'category' ? 'text-black' : 'text-black/75 hover:text-black'
+                }`}
+              >
+                Categories
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                    categoriesDropdownOpen ? 'rotate-180' : ''
+                  }`}
+                />
+                <span
+                  className={`absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[#0B0B0D] transition-transform duration-200 origin-left ${
+                    activePage === 'category' ? 'scale-x-100' : 'scale-x-0'
+                  }`}
+                />
+              </button>
+
+              {categoriesDropdownOpen && (
+                <div
+                  role="menu"
+                  className="absolute left-0 top-full pt-2.5 w-72 z-50"
+                >
+                  <div className="rounded-xl bg-[#0B0B0D] text-white border border-[#D4AF37]/35 shadow-2xl overflow-hidden py-2">
+                    {categoriesLoading ? (
+                      <div className="px-4 py-3 text-xs text-white/65">
+                        Loading categories...
+                      </div>
+                    ) : activeCategories.length === 0 ? (
+                      <div className="px-4 py-3 text-xs text-white/65">
+                        No active categories yet.
+                      </div>
+                    ) : (
+                      activeCategories.map((cat) => {
+                        const Icon = getCategoryIcon(cat.icon);
+                        const isSelected =
+                          activePage === 'category' &&
+                          activeCategorySlug?.toLowerCase() === cat.slug.toLowerCase();
+                        return (
+                          <a
+                            key={cat.id}
+                            href={`/categories/${cat.slug}`}
+                            role="menuitem"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              handleCategoryNav(cat.slug);
+                            }}
+                            className={`flex items-start gap-3 px-4 py-2.5 transition-colors ${
+                              isSelected
+                                ? 'bg-[#D4AF37]/15 text-[#D4AF37]'
+                                : 'text-white/85 hover:bg-white/5 hover:text-[#D4AF37]'
+                            }`}
+                          >
+                            <Icon className="h-4 w-4 text-[#D4AF37] shrink-0 mt-0.5" />
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold leading-snug">
+                                {cat.name}
+                              </p>
+                              {cat.short_description && (
+                                <p className="text-[11px] text-white/55 line-clamp-1 mt-0.5">
+                                  {cat.short_description}
+                                </p>
+                              )}
+                            </div>
+                          </a>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {NAV_ITEMS.filter((item) => item.id !== 'home').map((item) => {
               const isActive = activePage === item.id;
               return (
                 <button
@@ -142,7 +318,7 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
 
             <button
               type="button"
-              onClick={() => setQuoteOpen(true)}
+              onClick={() => onOpenQuote()}
               className="hidden sm:inline-flex rounded-lg bg-[#0B0B0D] px-4 py-2 text-xs sm:text-[13px] font-semibold text-[#D4AF37] hover:bg-[#1E1E24] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-gold"
             >
               Get Quote
@@ -181,7 +357,76 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
             </div>
 
             <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-              {NAV_ITEMS.map((item) => {
+              {/* Home */}
+              <button
+                type="button"
+                onClick={() => handleNav('home')}
+                className={`w-full flex items-center justify-between rounded-lg px-4 py-3 text-left text-sm font-medium transition-colors cursor-pointer ${
+                  activePage === 'home'
+                    ? 'bg-[#D4AF37] text-[#0B0B0D] font-semibold'
+                    : 'text-white/85 hover:bg-white/5 hover:text-[#D4AF37]'
+                }`}
+              >
+                <span>Home</span>
+                <ArrowUpRight className="h-4 w-4 opacity-70" />
+              </button>
+
+              {/* Expandable Categories inside mobile menu */}
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={mobileCategoriesOpen}
+                  onClick={() => setMobileCategoriesOpen((prev) => !prev)}
+                  className={`w-full flex items-center justify-between rounded-lg px-4 py-3 text-left text-sm font-medium transition-colors cursor-pointer ${
+                    activePage === 'category'
+                      ? 'bg-[#D4AF37]/20 text-[#D4AF37] font-semibold'
+                      : 'text-white/85 hover:bg-white/5 hover:text-[#D4AF37]'
+                  }`}
+                >
+                  <span>Categories</span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform duration-200 ${
+                      mobileCategoriesOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {mobileCategoriesOpen && (
+                  <div className="mt-1 ml-3 pl-3 border-l border-[#D4AF37]/30 space-y-0.5">
+                    {categoriesLoading ? (
+                      <p className="px-3 py-2 text-xs text-white/55">Loading...</p>
+                    ) : activeCategories.length === 0 ? (
+                      <p className="px-3 py-2 text-xs text-white/55">No active categories</p>
+                    ) : (
+                      activeCategories.map((cat) => {
+                        const Icon = getCategoryIcon(cat.icon);
+                        const isSelected =
+                          activePage === 'category' &&
+                          activeCategorySlug?.toLowerCase() === cat.slug.toLowerCase();
+                        return (
+                          <a
+                            key={cat.id}
+                            href={`/categories/${cat.slug}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              handleCategoryNav(cat.slug);
+                            }}
+                            className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                              isSelected
+                                ? 'bg-[#D4AF37] text-[#0B0B0D] font-semibold'
+                                : 'text-white/75 hover:bg-white/5 hover:text-[#D4AF37]'
+                            }`}
+                          >
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span>{cat.name}</span>
+                          </a>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {NAV_ITEMS.filter((i) => i.id !== 'home').map((item) => {
                 const isActive = activePage === item.id;
                 return (
                   <button
@@ -235,7 +480,7 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  setQuoteOpen(true);
+                  onOpenQuote();
                 }}
                 className="w-full inline-flex items-center justify-center rounded-lg border border-[#D4AF37]/50 px-4 py-2.5 text-sm font-semibold text-[#D4AF37] hover:bg-[#D4AF37]/10 transition-colors cursor-pointer"
               >
@@ -286,23 +531,24 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
               </div>
             </div>
 
-            {/* Platforms Column */}
+            {/* Dynamic Categories Column */}
             <div className="lg:col-span-3 space-y-4">
               <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-[#D4AF37]">
-                Platforms
+                Categories
               </h3>
               <ul className="space-y-2.5 text-sm text-white/80">
-                {NAV_ITEMS.filter((i) =>
-                  ['logistics', 'buy-cars', 'sell-car', 'move-cars', 'auto-services'].includes(i.id)
-                ).map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => handleNav(item.id)}
+                {activeCategories.map((cat) => (
+                  <li key={cat.id}>
+                    <a
+                      href={`/categories/${cat.slug}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleCategoryNav(cat.slug);
+                      }}
                       className="hover:text-[#D4AF37] transition-colors cursor-pointer"
                     >
-                      {item.label}
-                    </button>
+                      {cat.name}
+                    </a>
                   </li>
                 ))}
               </ul>
@@ -344,7 +590,7 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
                 <li>
                   <button
                     type="button"
-                    onClick={() => setQuoteOpen(true)}
+                    onClick={() => onOpenQuote()}
                     className="hover:text-[#D4AF37] transition-colors cursor-pointer"
                   >
                     Request a Quote
@@ -430,7 +676,11 @@ export function Layout({ activePage, onNavigate, children }: LayoutProps) {
         <span className="hidden sm:inline whitespace-nowrap">WhatsApp</span>
       </a>
 
-      <QuoteModal open={quoteOpen} onClose={() => setQuoteOpen(false)} />
+      <QuoteModal
+        open={quoteOpen}
+        onClose={onCloseQuote}
+        initialService={quoteInitialService}
+      />
     </div>
   );
 }

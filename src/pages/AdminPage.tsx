@@ -27,6 +27,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { type PageId } from '../data/jacyson';
 import { VehicleImage } from '../components/VehicleImage';
+import { AdminCategoriesSection } from '../components/AdminCategoriesSection';
 
 interface AdminPageProps {
   onNavigate: (page: PageId) => void;
@@ -74,6 +75,7 @@ function getStatusBadgeClass(status: string): string {
 
 export function AdminPage({ onNavigate }: AdminPageProps) {
   const { session, authLoading, isAdmin, signOut } = useAuth();
+  const [activeTab, setActiveTab] = useState<'cars' | 'categories'>('cars');
   const [loggingOut, setLoggingOut] = useState(false);
 
   const [cars, setCars] = useState<FleetCar[]>([]);
@@ -407,11 +409,41 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
               </p>
             </div>
           </div>
+
+          {/* Section Switcher Tabs */}
+          <div className="mt-8 inline-flex items-center gap-1 rounded-lg bg-[#1A1A20] p-1 border border-[#2B261B]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('cars')}
+              className={`rounded-md px-5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                activeTab === 'cars'
+                  ? 'bg-[#D4AF37] text-[#0B0B0D]'
+                  : 'text-white/75 hover:text-white'
+              }`}
+            >
+              Fleet Cars
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('categories')}
+              className={`rounded-md px-5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                activeTab === 'categories'
+                  ? 'bg-[#D4AF37] text-[#0B0B0D]'
+                  : 'text-white/75 hover:text-white'
+              }`}
+            >
+              Categories
+            </button>
+          </div>
         </div>
       </section>
 
       {/* Main Content */}
       <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-10 lg:py-12 space-y-8">
+        {activeTab === 'categories' ? (
+          <AdminCategoriesSection />
+        ) : (
+        <>
         {notice && (
           <div
             role="status"
@@ -863,7 +895,6 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
             </>
           )}
         </div>
-      </section>
 
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
@@ -907,6 +938,9 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
           </div>
         </div>
       )}
+        </>
+        )}
+      </section>
     </div>
   );
 }

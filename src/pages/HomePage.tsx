@@ -3,11 +3,6 @@ import {
   ArrowRight,
   Phone,
   MessageCircle,
-  Truck,
-  Car,
-  RefreshCw,
-  Navigation,
-  Wrench,
   ShieldCheck,
   Clock,
   MapPin,
@@ -27,75 +22,15 @@ import {
   getSafeErrorMessage,
   type FleetCar,
 } from '../lib/supabase';
+import { useCategories } from '../context/CategoriesContext';
+import { getCategoryIcon } from '../lib/categoryIcons';
 import { BrandLogo } from '../components/BrandLogo';
 import { VehicleImage } from '../components/VehicleImage';
 
 interface HomePageProps {
   onNavigate: (page: PageId) => void;
+  onNavigateCategory: (slug: string) => void;
 }
-
-const PLATFORMS: {
-  id: PageId;
-  index: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  cta: string;
-  icon: typeof Truck;
-  span?: string;
-}[] = [
-  {
-    id: 'logistics',
-    index: '01',
-    title: 'Logistics & Delivery',
-    subtitle: 'Freight · Haulage · Clearing · Warehousing',
-    description:
-      'Fast interstate parcel delivery, heavy-duty road haulage, seaport clearing & forwarding, and secure storage across Nigeria.',
-    cta: 'Open Logistics Desk',
-    icon: Truck,
-    span: 'lg:col-span-2',
-  },
-  {
-    id: 'buy-cars',
-    index: '02',
-    title: 'Buy Cars',
-    subtitle: 'Jacyson Auto Market',
-    description:
-      'Inspected Tokunbo and Nigerian-used vehicles with verified customs duty papers and direct WhatsApp negotiation.',
-    cta: 'Browse Inventory',
-    icon: Car,
-  },
-  {
-    id: 'sell-car',
-    index: '03',
-    title: 'Sell Your Car',
-    subtitle: 'Fast Valuation & Listing',
-    description:
-      'Submit your car details and photos directly to our buying desk for a quick offer or managed buyer placement.',
-    cta: 'List Your Car',
-    icon: RefreshCw,
-  },
-  {
-    id: 'move-cars',
-    index: '04',
-    title: 'Move / Transport Cars',
-    subtitle: 'Door-to-Door Carrier Network',
-    description:
-      'Insured flatbed and enclosed car carriers moving sedans, SUVs, and luxury vehicles safely between any two Nigerian cities.',
-    cta: 'Book Car Transport',
-    icon: Navigation,
-  },
-  {
-    id: 'auto-services',
-    index: '05',
-    title: 'Auto Services',
-    subtitle: 'Inspection · Repairs · Papers',
-    description:
-      'Pre-purchase diagnostics, routine servicing, engine & body repairs, and authentic vehicle documentation processing.',
-    cta: 'View Auto Services',
-    icon: Wrench,
-  },
-];
 
 const WHY_CHOOSE = [
   {
@@ -118,7 +53,8 @@ const WHY_CHOOSE = [
   },
 ];
 
-export function HomePage({ onNavigate }: HomePageProps) {
+export function HomePage({ onNavigate, onNavigateCategory }: HomePageProps) {
+  const { activeCategories, loading: categoriesLoading } = useCategories();
   const [fleetCars, setFleetCars] = useState<FleetCar[]>([]);
   const [fleetLoading, setFleetLoading] = useState(true);
   const [fleetError, setFleetError] = useState<string | null>(null);
@@ -256,10 +192,10 @@ export function HomePage({ onNavigate }: HomePageProps) {
             </div>
             <div className="bg-[#121216] p-5 sm:p-6">
               <p className="font-mono text-2xl sm:text-3xl font-semibold text-[#D4AF37] tabular-nums">
-                5 Platforms
+                {activeCategories.length || '—'} Categories
               </p>
               <p className="text-xs sm:text-sm text-white/70 mt-1">
-                Freight, buy, sell, move &amp; service cars
+                Freight, containers, cars &amp; auto services
               </p>
             </div>
             <div className="bg-[#121216] p-5 sm:p-6">
@@ -287,62 +223,71 @@ export function HomePage({ onNavigate }: HomePageProps) {
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-12">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#80610B]">
-              Dedicated Service Platforms
+              Dedicated Service Categories
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold mt-2 text-[#0B0B0D]">
-              One trusted brand. Five specialized platforms.
+              One trusted brand. Specialized logistics &amp; auto solutions.
             </h2>
             <p className="text-base text-[#4A463E] mt-3 leading-relaxed">
               Every division at Jacyson Logistics &amp; Auto Services operates its
-              own dedicated workflow and booking form so your request goes straight
+              own dedicated page and booking desk so your request goes straight
               to the right team.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {PLATFORMS.map((platform) => {
-              const Icon = platform.icon;
-              return (
-                <div
-                  key={platform.id}
-                  className={`group flex flex-col justify-between rounded-2xl bg-white p-7 border border-[#E5DFD2] hover:border-[#C9A227] transition-all duration-200 hover:-translate-y-0.5 ${
-                    platform.span ?? ''
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-6">
-                      <span className="font-mono text-sm font-medium text-[#80610B] tabular-nums">
-                        {platform.index}
-                      </span>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0B0B0D] text-[#D4AF37]">
-                        <Icon className="h-5 w-5" strokeWidth={1.75} />
+          {categoriesLoading ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E5DFD2] bg-white py-14 text-[#5A5448]">
+              <Loader2 className="h-6 w-6 animate-spin text-[#80610B] mb-2.5" />
+              <p className="text-sm font-medium">Loading service categories...</p>
+            </div>
+          ) : activeCategories.length === 0 ? (
+            <div className="rounded-2xl border border-[#E5DFD2] bg-white p-10 text-center text-sm text-[#5A5448]">
+              No active categories are published right now.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {activeCategories.map((category, idx) => {
+                const Icon = getCategoryIcon(category.icon);
+                return (
+                  <div
+                    key={category.id}
+                    className="group flex flex-col justify-between rounded-2xl bg-white p-7 border border-[#E5DFD2] hover:border-[#C9A227] transition-all duration-200 hover:-translate-y-0.5"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-6">
+                        <span className="font-mono text-sm font-medium text-[#80610B] tabular-nums">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0B0B0D] text-[#D4AF37]">
+                          <Icon className="h-5 w-5" strokeWidth={1.75} />
+                        </div>
                       </div>
+                      <h3 className="text-2xl font-bold text-[#0B0B0D]">
+                        {category.name}
+                      </h3>
+                      <p className="text-sm text-[#4A463E] mt-3 leading-relaxed max-w-xl">
+                        {category.short_description}
+                      </p>
                     </div>
-                    <p className="text-xs font-medium text-[#6B6559] mb-1">
-                      {platform.subtitle}
-                    </p>
-                    <h3 className="text-2xl font-bold text-[#0B0B0D]">
-                      {platform.title}
-                    </h3>
-                    <p className="text-sm text-[#4A463E] mt-3 leading-relaxed max-w-xl">
-                      {platform.description}
-                    </p>
-                  </div>
 
-                  <div className="mt-7 pt-5 border-t border-[#ECE7DC]">
-                    <button
-                      type="button"
-                      onClick={() => onNavigate(platform.id)}
-                      className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B0B0D] group-hover:text-[#80610B] transition-colors cursor-pointer"
-                    >
-                      {platform.cta}
-                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                    </button>
+                    <div className="mt-7 pt-5 border-t border-[#ECE7DC]">
+                      <a
+                        href={`/categories/${category.slug}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onNavigateCategory(category.slug);
+                        }}
+                        className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B0B0D] group-hover:text-[#80610B] transition-colors cursor-pointer"
+                      >
+                        Explore {category.name}
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                      </a>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
