@@ -4,8 +4,10 @@ import './index.css';
 
 createRoot(document.getElementById('root')!).render(<App />);
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
+      console.error('Service worker registration failed:', err);
+    });
   });
 }
