@@ -16,6 +16,7 @@ import { RegisterPage } from './pages/RegisterPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { CategoryPage } from './pages/CategoryPage';
 import { ProductPage } from './pages/ProductPage';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { AdminPage } from './pages/AdminPage';
 import { NAV_ITEMS, type PageId } from './data/jacyson';
 
@@ -24,6 +25,7 @@ const PATH_ROUTES: Record<string, PageId> = {
   '/login': 'login',
   '/register': 'register',
   '/profile': 'profile',
+  '/privacy-policy': 'privacy-policy',
 };
 
 const VALID_PAGES = new Set<string>([
@@ -31,6 +33,7 @@ const VALID_PAGES = new Set<string>([
   'login',
   'register',
   'profile',
+  'privacy-policy',
   'admin',
 ]);
 
@@ -97,7 +100,13 @@ export default function App() {
 
   const navigate = useCallback((page: PageId) => {
     setRoute({ page, categorySlug: null, productKey: null });
-    if (page === 'admin' || page === 'login' || page === 'register' || page === 'profile') {
+    if (
+      page === 'admin' ||
+      page === 'login' ||
+      page === 'register' ||
+      page === 'profile' ||
+      page === 'privacy-policy'
+    ) {
       window.history.pushState(null, '', `/${page}`);
     } else if (page === 'home') {
       window.history.pushState(null, '', '/');
@@ -175,6 +184,7 @@ export default function App() {
                 onNavigateProduct={navigateProduct}
               />
             )}
+            {route.page === 'privacy-policy' && <PrivacyPolicyPage />}
             {route.page === 'admin' && <AdminPage onNavigate={navigate} />}
           </Layout>
         </ProductsProvider>

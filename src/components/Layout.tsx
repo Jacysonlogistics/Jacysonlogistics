@@ -48,6 +48,7 @@ const PAGE_WA_MESSAGES: Record<PageId, string> = {
   profile: 'Hello Jacyson Logistics & Auto Services, I have a question about my account.',
   category: 'Hello Jacyson Logistics & Auto Services, I would like a quote for one of your services.',
   product: 'Hello Jacyson Logistics & Auto Services, I would like to enquire about a product on your website.',
+  'privacy-policy': 'Hello Jacyson Logistics & Auto Services, I have a question about your Privacy Policy.',
   admin: 'Hello Jacyson Logistics & Auto Services, I need assistance with fleet management.',
 };
 
@@ -438,6 +439,18 @@ export function Layout({
                   >
                     Request a Quote
                   </button>
+                </li>
+                <li>
+                  <a
+                    href="/privacy-policy"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleNav('privacy-policy');
+                    }}
+                    className="hover:text-[#D4AF37] transition-colors cursor-pointer"
+                  >
+                    Privacy Policy
+                  </a>
                 </li>
               </ul>
             </div>

@@ -12,6 +12,7 @@ export type PageId =
   | 'profile'
   | 'category'
   | 'product'
+  | 'privacy-policy'
   | 'admin';
 
 export const COMPANY = {
